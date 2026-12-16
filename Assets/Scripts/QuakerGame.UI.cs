@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using UnityEngine;
 
 public partial class QuakerGame
@@ -25,7 +25,7 @@ public partial class QuakerGame
 
     void DrawMenu()
     {
-        float w = 460, h = 420;
+        float w = 480, h = 480;
         GUILayout.BeginArea(new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h), GUI.skin.box);
         GUILayout.Label("QUAKER 3D", big);
         GUILayout.Space(6);
@@ -38,7 +38,12 @@ public partial class QuakerGame
         }
         else
         {
-            if (GUILayout.Button("Solo (co-op campaign)", GUILayout.Height(36))) BeginGame(NetRole.Offline, GameMode.Coop);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Difficulty (solo / co-op)", GUILayout.Width(210));
+            difficulty = (Difficulty)GUILayout.Toolbar((int)difficulty, new[] { "Easy", "Normal", "Hard" }, GUILayout.Height(30));
+            GUILayout.EndHorizontal();
+            GUILayout.Space(4);
+            if (GUILayout.Button("Solo (12-level campaign)", GUILayout.Height(36))) BeginGame(NetRole.Offline, GameMode.Coop);
             if (GUILayout.Button("Host Co-op  (up to 8 players)", GUILayout.Height(36))) BeginGame(NetRole.Host, GameMode.Coop);
             if (GUILayout.Button("Host PvP Deathmatch  (first to " + FragLimit + ")", GUILayout.Height(36))) BeginGame(NetRole.Host, GameMode.Pvp);
             GUILayout.Space(8);
@@ -68,6 +73,8 @@ public partial class QuakerGame
         GUI.color = Color.white;
         string top = mode == GameMode.Pvp ? $"FRAGS {ps.kills}/{FragLimit}" : $"KILLS {ps.kills}   ENEMIES LEFT {enemies.Count(e => !e.dead)}";
         GUI.Label(new Rect(20, 10, 600, 40), top, small);
+        string lvl = $"LEVEL {level + 1}/{QuakerLevels.Count}  {QuakerLevels.Names[level]}" + (mode == GameMode.Coop ? $"  [{difficulty}]" : "");
+        GUI.Label(new Rect(Screen.width - 760, 10, 740, 40), lvl, new GUIStyle(small) { alignment = TextAnchor.UpperRight, fontSize = 22 });
         string info = role == NetRole.Host ? hostInfo : role == NetRole.Client ? "Connected  |  " + players.Count + " players" : "Solo";
         GUI.Label(new Rect(20, 46, 900, 30), info + "   [Tab] scoreboard   [Esc] menu", GUI.skin.label);
 
@@ -83,8 +90,8 @@ public partial class QuakerGame
 
         if (phase == Phase.Over)
         {
-            string head = mode == GameMode.Pvp ? (players.TryGetValue(winnerId, out var w) ? w.name + " WINS!" : "ROUND OVER") : "LEVEL CLEARED";
-            GUI.Label(new Rect(0, 0, Screen.width, Screen.height), head + "\nNext round in " + Mathf.CeilToInt(Mathf.Max(0, phaseEnd - Time.time)), big);
+            string head = mode == GameMode.Pvp ? (players.TryGetValue(winnerId, out var w) ? w.name + " WINS!" : "ROUND OVER") : (CampaignComplete ? "CAMPAIGN COMPLETE!\nAll 12 levels cleared" : $"LEVEL {level + 1} CLEARED");
+            GUI.Label(new Rect(0, 0, Screen.width, Screen.height), head + "\nNext level in " +Mathf.CeilToInt(Mathf.Max(0, phaseEnd - Time.time)), big);
         }
         else if (!ps.alive)
         {
@@ -124,3 +131,4 @@ public partial class QuakerGame
         GUILayout.EndArea();
     }
 }
+

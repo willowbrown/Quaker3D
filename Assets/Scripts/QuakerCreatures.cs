@@ -1,0 +1,301 @@
+﻿using UnityEngine;
+
+public enum CreatureType { Grunt, Hound, Floater, Boss, Soldier }
+
+// Animates a creature built by CreatureBuilder. Works on host and clients alike: it derives walking speed
+// from how the transform moves and "attacking" from how close a living player is.
+public class CreatureRig : MonoBehaviour
+{
+    public QuakerGame game; public CreatureType type;
+    public Transform model, armL, armR, legL, legR, jaw, tail;
+    public Transform[] legs4;
+    public Renderer[] renders; public Material[] orig;
+    public Color gibColor = Color.red;
+    public float attackRange = 3.4f;
+    public float aimPitch;                       // soldiers only
+    Vector3 lastPos, modelBase; float phase, speed, seed; bool attacking, init;
+
+    public void SetFlash(bool on)
+    {
+        if (renders == null) return;
+        var white = on ? game.Solid(Color.white) : null;
+        for (int i = 0; i < renders.Length; i++) if (renders[i]) renders[i].sharedMaterial = on ? white : orig[i];
+    }
+
+    bool NearPlayer()
+    {
+        foreach (var p in game.players.Values)
+        {
+            if (!p.alive) continue;
+            Vector3 d = p.pos - transform.position;
+            if (Mathf.Abs(d.y) < 2.5f && new Vector2(d.x, d.z).magnitude < attackRange) return true;
+        }
+        return false;
+    }
+
+    void Update()
+    {
+        if (game == null || model == null) return;
+        if (!init) { init = true; lastPos = transform.position; modelBase = model.localPosition; seed = Random.value * 10f; }
+        Vector3 d = transform.position - lastPos; d.y = 0; lastPos = transform.position;
+        float sp = Time.deltaTime > 0 ? d.magnitude / Time.deltaTime : 0; if (sp > 30) sp = 0;
+        speed = Mathf.Lerp(speed, sp, Time.deltaTime * 8f);
+        phase += speed * Time.deltaTime * (type == CreatureType.Hound ? 2.4f : 1.7f);
+        float amp = Mathf.Clamp01(speed / 2.5f), t = Time.time + seed;
+        attacking = type != CreatureType.Soldier && NearPlayer();
+
+        switch (type)
+        {
+            case CreatureType.Grunt:
+            case CreatureType.Boss:
+            case CreatureType.Soldier:
+                {
+                    float sw = Mathf.Sin(phase) * 45f * amp;
+                    legL.localRotation = Quaternion.Euler(sw, 0, 0); legR.localRotation = Quaternion.Euler(-sw, 0, 0);
+                    if (type == CreatureType.Soldier)
+                    {
+                        armR.localRotation = Quaternion.Euler(-90f + aimPitch, 0, 0);
+                        armL.localRotation = Quaternion.Euler(-70f + aimPitch, 0, 15f);
+                    }
+                    else if (attacking)
+                    {
+                        float a = -75f + Mathf.Sin(t * 10f) * 35f;
+                        armL.localRotation = Quaternion.Euler(a, 0, 0); armR.localRotation = Quaternion.Euler(-a - 150f, 0, 0);
+                    }
+                    else { armL.localRotation = Quaternion.Euler(-sw * .8f, 0, 0); armR.localRotation = Quaternion.Euler(sw * .8f, 0, 0); }
+                    model.localPosition = modelBase + Vector3.up * Mathf.Abs(Mathf.Sin(phase)) * .07f * amp;
+                    model.localRotation = Quaternion.Euler(amp * 8f + (attacking ? 12f : 0), 0, 0);
+                    break;
+                }
+            case CreatureType.Hound:
+                {
+                    float s = Mathf.Sin(phase) * 40f * amp;
+                    if (legs4 != null && legs4.Length == 4)
+                    {
+                        legs4[0].localRotation = Quaternion.Euler(s, 0, 0); legs4[1].localRotation = Quaternion.Euler(-s, 0, 0);
+                        legs4[2].localRotation = Quaternion.Euler(-s, 0, 0); legs4[3].localRotation = Quaternion.Euler(s, 0, 0);
+                    }
+                    if (tail) tail.localRotation = Quaternion.Euler(-30f, Mathf.Sin(t * 6f) * 30f, 0);
+                    if (jaw) jaw.localRotation = Quaternion.Euler(attacking ? 22f + Mathf.Sin(t * 12f) * 14f : 3f, 0, 0);
+                    model.localPosition = modelBase + Vector3.up * Mathf.Abs(Mathf.Sin(phase * 2f)) * .06f * amp;
+                    model.localRotation = Quaternion.Euler(attacking ? -8f : 0, 0, 0);
+                    break;
+                }
+            case CreatureType.Floater:
+                {
+                    model.localPosition = modelBase + Vector3.up * Mathf.Sin(t * 2f) * .2f;
+                    model.localRotation = Quaternion.Euler(amp * 12f, 0, Mathf.Sin(t * 1.3f) * 4f);
+                    if (jaw) jaw.localRotation = Quaternion.Euler(attacking ? 28f + Mathf.Sin(t * 11f) * 12f : 6f, 0, 0);
+                    break;
+                }
+        }
+    }
+}
+
+// Builds creatures out of real 3D parts: spheres, capsules, boxes and a procedural cone mesh for
+// horns, claws, teeth and spikes.
+public static class CreatureBuilder
+{
+    static Mesh cone;
+    public static Mesh Cone()
+    {
+        if (cone) return cone;
+        const int n = 14;
+        var v = new System.Collections.Generic.List<Vector3>(); var tri = new System.Collections.Generic.List<int>();
+        Vector3 apex = new Vector3(0, 1, 0), c = Vector3.zero;
+        for (int i = 0; i < n; i++)
+        {
+            float a0 = i * Mathf.PI * 2 / n, a1 = (i + 1) * Mathf.PI * 2 / n;
+            Vector3 b0 = new Vector3(Mathf.Cos(a0) * .5f, 0, Mathf.Sin(a0) * .5f), b1 = new Vector3(Mathf.Cos(a1) * .5f, 0, Mathf.Sin(a1) * .5f);
+            int k = v.Count; v.Add(b0); v.Add(apex); v.Add(b1); tri.Add(k); tri.Add(k + 1); tri.Add(k + 2);       // side
+            k = v.Count; v.Add(c); v.Add(b0); v.Add(b1); tri.Add(k); tri.Add(k + 1); tri.Add(k + 2);             // base
+        }
+        cone = new Mesh { name = "Cone" };
+        cone.SetVertices(v); cone.SetTriangles(tri, 0); cone.RecalculateNormals(); cone.RecalculateBounds();
+        return cone;
+    }
+
+    static GameObject Prim(PrimitiveType t, Transform parent, Vector3 pos, Vector3 scale, Material m, Vector3 euler = default)
+    {
+        var g = GameObject.CreatePrimitive(t);
+        Object.DestroyImmediate(g.GetComponent<Collider>());
+        g.transform.SetParent(parent, false);
+        g.transform.localPosition = pos; g.transform.localScale = scale; g.transform.localEulerAngles = euler;
+        g.GetComponent<Renderer>().sharedMaterial = m;
+        return g;
+    }
+
+    static GameObject ConeP(Transform parent, Vector3 pos, Vector3 euler, float radius, float height, Material m)
+    {
+        var g = new GameObject("cone");
+        g.AddComponent<MeshFilter>().sharedMesh = Cone(); g.AddComponent<MeshRenderer>().sharedMaterial = m;
+        g.transform.SetParent(parent, false);
+        g.transform.localPosition = pos; g.transform.localEulerAngles = euler; g.transform.localScale = new Vector3(radius * 2, height, radius * 2);
+        return g;
+    }
+
+    static Transform Pivot(Transform parent, Vector3 pos)
+    {
+        var g = new GameObject("pivot"); g.transform.SetParent(parent, false); g.transform.localPosition = pos; return g.transform;
+    }
+
+    const PrimitiveType S = PrimitiveType.Sphere, Cap = PrimitiveType.Capsule, Cube = PrimitiveType.Cube;
+
+    public static CreatureRig Build(QuakerGame game, CreatureType type, Transform root, Color skin, float scale)
+    {
+        var rig = root.gameObject.AddComponent<CreatureRig>();
+        rig.game = game; rig.type = type; rig.gibColor = skin;
+        var model = new GameObject("model").transform;
+        model.SetParent(root, false); model.localScale = Vector3.one * scale;
+        rig.model = model;
+
+        if (type == CreatureType.Hound) Hound(game, rig, model, skin);
+        else if (type == CreatureType.Floater) Floater(game, rig, model, skin);
+        else Humanoid(game, rig, model, type, skin);
+
+        rig.attackRange = type == CreatureType.Boss ? 4.6f : type == CreatureType.Hound ? 3.2f : 3.4f;
+        rig.renders = root.GetComponentsInChildren<Renderer>();
+        rig.orig = new Material[rig.renders.Length];
+        for (int i = 0; i < rig.renders.Length; i++) rig.orig[i] = rig.renders[i].sharedMaterial;
+        return rig;
+    }
+
+    static void Humanoid(QuakerGame g, CreatureRig r, Transform m, CreatureType type, Color skin)
+    {
+        bool soldier = type == CreatureType.Soldier, boss = type == CreatureType.Boss;
+        var mSkin = g.Solid(skin); var mDark = g.Solid(skin * 0.55f); var mLight = g.Solid(Color.Lerp(skin, Color.white, .25f));
+        var mBone = g.Solid(new Color(.92f, .87f, .72f)); var mMetal = g.Solid(new Color(.18f, .18f, .2f));
+        var mEye = g.Glow(soldier ? new Color(.2f, .9f, 1f) : boss ? new Color(1f, .35f, .05f) : new Color(1f, .9f, .1f));
+        m.localPosition = new Vector3(0, 0.1f, 0);
+
+        // legs
+        r.legL = Pivot(m, new Vector3(-.22f, -.35f, 0)); r.legR = Pivot(m, new Vector3(.22f, -.35f, 0));
+        foreach (var lg in new[] { r.legL, r.legR })
+        {
+            Prim(Cap, lg, new Vector3(0, -.4f, 0), new Vector3(.3f, .42f, .3f), soldier ? mMetal : mDark);
+            Prim(Cube, lg, new Vector3(0, -.78f, .08f), new Vector3(.32f, .14f, .46f), mDark);
+            if (!soldier) for (int i = -1; i <= 1; i++) ConeP(lg, new Vector3(i * .1f, -.8f, .3f), new Vector3(90, 0, 0), .035f, .14f, mBone);
+        }
+        // torso / pelvis
+        Prim(Cube, m, new Vector3(0, -.28f, 0), new Vector3(.6f, .25f, .4f), mDark);
+        if (soldier)
+        {
+            Prim(Cube, m, new Vector3(0, .25f, 0), new Vector3(.85f, .8f, .5f), mSkin);
+            Prim(Cube, m, new Vector3(0, .28f, .26f), new Vector3(.6f, .5f, .06f), mMetal);
+        }
+        else
+        {
+            Prim(S, m, new Vector3(0, .2f, 0), new Vector3(.9f, 1.0f, .65f), mSkin);
+            Prim(S, m, new Vector3(0, -.05f, .12f), new Vector3(.7f, .5f, .5f), mLight);
+            for (int i = 0; i < 3; i++) ConeP(m, new Vector3(0, .7f - i * .35f, -.28f - i * .02f), new Vector3(-62, 0, 0), .07f, .32f, mDark);
+        }
+        // head
+        if (soldier)
+        {
+            Prim(S, m, new Vector3(0, 1.0f, .02f), new Vector3(.55f, .55f, .58f), mMetal);
+            Prim(Cube, m, new Vector3(0, .98f, .26f), new Vector3(.42f, .13f, .1f), mEye);
+        }
+        else
+        {
+            Prim(S, m, new Vector3(0, .98f, .05f), new Vector3(.52f, .5f, .5f), mSkin);
+            Prim(S, m, new Vector3(-.13f, 1.03f, .28f), new Vector3(.12f, .09f, .08f), mEye);
+            Prim(S, m, new Vector3(.13f, 1.03f, .28f), new Vector3(.12f, .09f, .08f), mEye);
+            for (int i = -2; i <= 2; i++) ConeP(m, new Vector3(i * .07f, .84f, .3f), new Vector3(180, 0, 0), .028f, .09f, mBone);
+            ConeP(m, new Vector3(-.2f, 1.2f, 0), new Vector3(0, 0, 25), .07f, boss ? .55f : .4f, mBone);
+            ConeP(m, new Vector3(.2f, 1.2f, 0), new Vector3(0, 0, -25), .07f, boss ? .55f : .4f, mBone);
+            if (boss)
+            {
+                ConeP(m, new Vector3(-.28f, 1.1f, -.05f), new Vector3(0, 0, 65), .06f, .38f, mBone);
+                ConeP(m, new Vector3(.28f, 1.1f, -.05f), new Vector3(0, 0, -65), .06f, .38f, mBone);
+                ConeP(m, new Vector3(-.75f, .85f, 0), new Vector3(0, 0, 50), .1f, .5f, mBone);
+                ConeP(m, new Vector3(.75f, .85f, 0), new Vector3(0, 0, -50), .1f, .5f, mBone);
+                Prim(S, m, new Vector3(0, .35f, .3f), new Vector3(.28f, .28f, .28f), mEye);
+            }
+        }
+        // arms
+        r.armL = Pivot(m, new Vector3(-.55f, .55f, 0)); r.armR = Pivot(m, new Vector3(.55f, .55f, 0));
+        Prim(S, m, new Vector3(-.5f, .6f, 0), Vector3.one * (soldier ? .32f : .3f), soldier ? mMetal : mDark);
+        Prim(S, m, new Vector3(.5f, .6f, 0), Vector3.one * (soldier ? .32f : .3f), soldier ? mMetal : mDark);
+        foreach (var arm in new[] { r.armL, r.armR })
+        {
+            Prim(Cap, arm, new Vector3(0, -.38f, 0), new Vector3(.2f, .38f, .2f), mSkin);
+            Prim(S, arm, new Vector3(0, -.78f, 0), Vector3.one * .22f, mDark);
+            if (!soldier) for (int i = -1; i <= 1; i++) ConeP(arm, new Vector3(i * .07f, -.88f, .05f), new Vector3(180, 0, 0), .03f, .22f, mBone);
+        }
+        if (soldier) Prim(Cube, r.armR, new Vector3(0, -.8f, 0), new Vector3(.12f, .85f, .16f), mMetal);   // rifle along the arm
+    }
+
+    static void Hound(QuakerGame g, CreatureRig r, Transform m, Color skin)
+    {
+        var mSkin = g.Solid(skin); var mDark = g.Solid(skin * 0.55f); var mLight = g.Solid(Color.Lerp(skin, Color.white, .2f));
+        var mBone = g.Solid(new Color(.92f, .87f, .72f)); var mEye = g.Glow(new Color(1f, .15f, .1f));
+        m.localPosition = new Vector3(0, -0.1f, 0);
+        Prim(Cap, m, new Vector3(0, -.15f, -.05f), new Vector3(.62f, .85f, .62f), mSkin, new Vector3(90, 0, 0));
+        Prim(S, m, new Vector3(0, -.05f, .45f), new Vector3(.7f, .7f, .6f), mLight);
+        Prim(S, m, new Vector3(0, .02f, .88f), Vector3.one * .5f, mSkin);                   // head
+        Prim(Cube, m, new Vector3(0, -.06f, 1.2f), new Vector3(.3f, .2f, .45f), mSkin);     // snout
+        Prim(S, m, new Vector3(-.15f, .12f, 1.0f), new Vector3(.1f, .08f, .08f), mEye);
+        Prim(S, m, new Vector3(.15f, .12f, 1.0f), new Vector3(.1f, .08f, .08f), mEye);
+        ConeP(m, new Vector3(-.17f, .25f, .8f), new Vector3(-15, 0, 15), .07f, .3f, mDark);  // ears
+        ConeP(m, new Vector3(.17f, .25f, .8f), new Vector3(-15, 0, -15), .07f, .3f, mDark);
+        for (int i = -1; i <= 1; i += 2) ConeP(m, new Vector3(i * .1f, -.14f, 1.33f), new Vector3(180, 0, 0), .025f, .1f, mBone);   // fangs
+        r.jaw = Pivot(m, new Vector3(0, -.17f, .98f));
+        Prim(Cube, r.jaw, new Vector3(0, -.03f, .2f), new Vector3(.24f, .07f, .38f), mDark);
+        for (int i = -1; i <= 1; i += 2) ConeP(r.jaw, new Vector3(i * .08f, 0, .36f), Vector3.zero, .022f, .09f, mBone);
+        r.legs4 = new Transform[4]; int k = 0;
+        foreach (float z in new[] { .5f, -.45f })
+            foreach (float x in new[] { -.28f, .28f })
+            {
+                var lg = Pivot(m, new Vector3(x, -.3f, z)); r.legs4[k++] = lg;
+                Prim(Cap, lg, new Vector3(0, -.35f, 0), new Vector3(.2f, .36f, .2f), mDark);
+                Prim(Cube, lg, new Vector3(0, -.7f, .06f), new Vector3(.22f, .1f, .32f), mDark);
+                for (int c = -1; c <= 1; c += 2) ConeP(lg, new Vector3(c * .06f, -.7f, .24f), new Vector3(90, 0, 0), .025f, .1f, mBone);
+            }
+        r.tail = Pivot(m, new Vector3(0, .05f, -.8f));
+        ConeP(r.tail, new Vector3(0, 0, 0), new Vector3(-100, 0, 0), .1f, .8f, mDark);
+        for (int i = 0; i < 5; i++) ConeP(m, new Vector3(0, .24f, .6f - i * .28f), new Vector3(-12, 0, 0), .06f, .28f, mDark);
+    }
+
+    static void Floater(QuakerGame g, CreatureRig r, Transform m, Color skin)
+    {
+        var mSkin = g.Solid(skin); var mDark = g.Solid(skin * 0.55f); var mBone = g.Solid(new Color(.92f, .87f, .72f));
+        var mWhite = g.Solid(new Color(.95f, .95f, .9f)); var mIris = g.Glow(new Color(1f, .1f, .05f)); var mPupil = g.Solid(Color.black);
+        m.localPosition = new Vector3(0, 0.35f, 0);
+        Prim(S, m, Vector3.zero, new Vector3(1.5f, 1.4f, 1.5f), mSkin);
+        Prim(S, m, new Vector3(0, .1f, .55f), new Vector3(.7f, .7f, .55f), mWhite);        // eyeball
+        Prim(S, m, new Vector3(0, .1f, .78f), new Vector3(.34f, .34f, .2f), mIris);
+        Prim(S, m, new Vector3(0, .1f, .88f), new Vector3(.14f, .22f, .1f), mPupil);
+        r.jaw = Pivot(m, new Vector3(0, -.3f, .35f));
+        Prim(S, r.jaw, new Vector3(0, -.12f, .15f), new Vector3(1.0f, .25f, .8f), mDark);
+        for (int i = -3; i <= 3; i++) ConeP(r.jaw, new Vector3(i * .12f, -.02f, .45f), Vector3.zero, .04f, .2f, mBone);
+        for (int i = -3; i <= 3; i++) ConeP(m, new Vector3(i * .1f, -.3f, .6f), new Vector3(180, 0, 0), .03f, .13f, mBone);
+        ConeP(m, new Vector3(-.3f, .65f, .1f), new Vector3(0, 0, 20), .1f, .5f, mBone);
+        ConeP(m, new Vector3(.3f, .65f, .1f), new Vector3(0, 0, -20), .1f, .5f, mBone);
+        for (int i = 0; i < 8; i++)
+        {
+            var p = Pivot(m, new Vector3(0, .05f, 0)); p.localEulerAngles = new Vector3(0, i * 45f + 22f, 0);
+            if (i == 0 || i == 7) continue;                   // keep the face clear
+            ConeP(p, new Vector3(0, 0, .72f), new Vector3(90, 0, 0), .09f, .38f, mDark);
+        }
+        for (int i = 0; i < 4; i++)
+        {
+            float a = i * Mathf.PI / 2 + .4f;
+            Prim(Cap, m, new Vector3(Mathf.Cos(a) * .3f, -.85f, Mathf.Sin(a) * .3f), new Vector3(.12f, .3f, .12f), mDark, new Vector3(Mathf.Sin(a) * 15, 0, Mathf.Cos(a) * 15));
+        }
+    }
+}
+
+// Quick chunks that fly out when a creature dies.
+public class Gib : MonoBehaviour
+{
+    Vector3 vel; float rotSpeed; Vector3 axis;
+    void Start() { vel = new Vector3(Random.Range(-4f, 4f), Random.Range(3f, 8f), Random.Range(-4f, 4f)); axis = Random.onUnitSphere; rotSpeed = Random.Range(200f, 700f); Destroy(gameObject, 2.5f); }
+    void Update()
+    {
+        vel.y -= 20f * Time.deltaTime;
+        transform.position += vel * Time.deltaTime;
+        if (transform.position.y < 0.15f) { var p = transform.position; p.y = 0.15f; transform.position = p; vel = new Vector3(vel.x * .3f, 0, vel.z * .3f); rotSpeed *= .5f; }
+        transform.Rotate(axis, rotSpeed * Time.deltaTime);
+    }
+}
+

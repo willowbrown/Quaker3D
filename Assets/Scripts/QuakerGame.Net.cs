@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
@@ -173,7 +173,7 @@ public partial class QuakerGame
             {
                 case Msg.Welcome:
                     if (started) break;
-                    localId = r.ReadByte(); mode = (GameMode)r.ReadByte();
+                    localId = r.ReadByte(); mode = (GameMode)r.ReadByte(); level = r.ReadByte(); difficulty = (Difficulty)r.ReadByte();
                     players[localId] = new PlayerState { id = localId, name = CleanName(playerName), spawnSeq = 255 };
                     connecting = false; lastRecv = Time.time;
                     StartWorld();
@@ -206,7 +206,7 @@ public partial class QuakerGame
             Debug.Log($"[Quaker] {p.name} joined as {id} from {ep}");
         }
         p.lastSeen = Time.time;
-        var w = Begin(Msg.Welcome); w.Write((byte)p.id); w.Write((byte)mode); SendTo(ep);
+        var w = Begin(Msg.Welcome); w.Write((byte)p.id); w.Write((byte)mode); w.Write((byte)level); w.Write((byte)difficulty); SendTo(ep);
     }
 
     void RemovePlayer(PlayerState p)
@@ -227,6 +227,7 @@ public partial class QuakerGame
         if (t < nextSend) return;
         nextSend = t + 0.05f;
         var w = Begin(Msg.Snapshot);
+        w.Write((byte)level);
         w.Write((byte)phase); w.Write((sbyte)winnerId); w.Write(Mathf.Max(0, phaseEnd - t));
         w.Write((byte)players.Count);
         foreach (var p in players.Values)
@@ -275,6 +276,8 @@ public partial class QuakerGame
     void ReadSnapshot(BinaryReader r)
     {
         lastRecv = Time.time;
+        int lv = r.ReadByte();
+        if (lv != level) LoadLevel(lv);            // host moved on to another level: build the same one here
         phase = (Phase)r.ReadByte(); winnerId = r.ReadSByte(); phaseEnd = Time.time + r.ReadSingle();
         int n = r.ReadByte(); seen.Clear();
         for (int i = 0; i < n; i++)
@@ -304,7 +307,7 @@ public partial class QuakerGame
             if (i >= enemies.Count) continue;
             var e = enemies[i]; e.netPos = pos; e.netYaw = yw;
             if (e.dead && alive) { e.dead = false; e.transform.position = pos; e.gameObject.SetActive(true); }
-            else if (!e.dead && !alive) { e.dead = true; e.gameObject.SetActive(false); }
+            else if (!e.dead && !alive) { e.dead = true; SpawnGibs(e.transform.position, e.rig.gibColor); e.gameObject.SetActive(false); }
         }
         int pn = r.ReadByte();
         for (int i = 0; i < pn; i++) { bool on = r.ReadBoolean(); if (i < pickups.Count) pickups[i].gameObject.SetActive(on); }
@@ -319,20 +322,15 @@ public partial class QuakerGame
             if (p.avatar == null)
             {
                 var g = new GameObject("Avatar " + p.id);
-                var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-                body.transform.SetParent(g.transform, false);
-                body.GetComponent<Renderer>().sharedMaterial = AvatarMat(p.id);
-                var visor = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                visor.transform.SetParent(g.transform, false);
-                visor.transform.localPosition = new Vector3(0, .55f, .4f); visor.transform.localScale = new Vector3(.6f, .2f, .3f);
-                visor.GetComponent<Renderer>().sharedMaterial = enemyMat;
-                Destroy(visor.GetComponent<Collider>());
                 g.transform.position = p.pos;
+                var col = g.AddComponent<CapsuleCollider>(); col.radius = .45f; col.height = 2f;
                 var av = g.AddComponent<PlayerAvatar>(); av.id = p.id;
+                av.rig = CreatureBuilder.Build(this, CreatureType.Soldier, g.transform, AvatarColor(p.id), 1f);
                 p.avatar = av;
             }
-            p.avatar.target = p.pos; p.avatar.yaw = p.yaw;
+            p.avatar.target = p.pos; p.avatar.yaw = p.yaw; if (p.avatar.rig) p.avatar.rig.aimPitch = p.pitch;
             if (p.avatar.gameObject.activeSelf != p.alive) p.avatar.gameObject.SetActive(p.alive);
         }
     }
 }
+
