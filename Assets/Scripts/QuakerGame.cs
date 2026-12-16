@@ -377,10 +377,12 @@ public partial class QuakerGame : MonoBehaviour
         return m;
     }
 
+    static CreatureType UndeadMix(int k) => k == 3 ? CreatureType.Undead : (CreatureType)k;
+
     void SpawnEnemy(Vector3 p, bool boss)
     {
         // creature species is derived from the enemy's index and level, so every client builds the same one
-        var type = boss ? CreatureType.Boss : (CreatureType)((enemies.Count + level) % 3);
+        var type = boss ? CreatureType.Boss : UndeadMix((enemies.Count + level) % (level >= 1 ? 4 : 3));
         float s = boss ? 1.7f : 1f;
         var g = new GameObject(boss ? "Boss" : type.ToString());
         g.transform.SetParent(levelRoot.transform);
@@ -397,6 +399,7 @@ public partial class QuakerGame : MonoBehaviour
             CreatureType.Grunt => Color.HSVToRGB((0.02f + hue) % 1f, .75f, .7f),
             CreatureType.Hound => Color.HSVToRGB((0.08f + hue) % 1f, .5f, .38f),
             CreatureType.Floater => Color.HSVToRGB((0.75f + hue) % 1f, .6f, .6f),
+            CreatureType.Undead => new Color(.45f, .55f, .4f),
             _ => Color.HSVToRGB(0.78f, .8f, .42f)
         };
         var rig = CreatureBuilder.Build(this, type, g.transform, skin, s);
@@ -404,8 +407,8 @@ public partial class QuakerGame : MonoBehaviour
         var e = g.AddComponent<Enemy>();
         e.game = this; e.rig = rig; e.boss = boss; e.yOff = 1.1f * s; e.home = g.transform.position; e.netPos = e.home;
         float hpMul = QuakerLevels.HpMul(difficulty);
-        float spd = type == CreatureType.Hound ? 1.35f : type == CreatureType.Floater ? 0.85f : 1f;
-        e.hp = Mathf.RoundToInt((boss ? QuakerLevels.BossHp(level) : QuakerLevels.EnemyHp(level)) * hpMul * HpScale * (type == CreatureType.Hound ? 0.7f : 1f));
+        float spd = type == CreatureType.Hound ? 1.35f : type == CreatureType.Floater ? 0.85f : type == CreatureType.Undead ? 0.8f : 1f;
+        e.hp = Mathf.RoundToInt((boss ? QuakerLevels.BossHp(level) : QuakerLevels.EnemyHp(level)) * hpMul * HpScale * (type == CreatureType.Hound ? 0.7f : type == CreatureType.Undead ? 1.5f : 1f));
         e.speed = QuakerLevels.EnemySpeed(level) * QuakerLevels.SpeedMul(difficulty) * (boss ? 0.75f : spd);
         float dm = QuakerLevels.DamageMul(difficulty) * (boss ? 1.8f : 1f);
         e.dmgMin = Mathf.Max(1, Mathf.RoundToInt(QuakerLevels.DmgMin(level) * dm));
@@ -478,13 +481,13 @@ public partial class QuakerGame : MonoBehaviour
             var lt = new GameObject("L").AddComponent<Light>(); lt.type = LightType.Directional; lt.transform.rotation = Quaternion.Euler(40, 160, 0); lt.intensity = 1.1f;
             var lt2 = new GameObject("L2").AddComponent<Light>(); lt2.type = LightType.Point; lt2.transform.position = o + new Vector3(0, 6, -4); lt2.range = 30; lt2.intensity = 2f;
             RenderSettings.fog = false; RenderSettings.ambientLight = new Color(.5f, .5f, .55f);
-            var types = new[] { CreatureType.Grunt, CreatureType.Hound, CreatureType.Floater, CreatureType.Boss, CreatureType.Soldier };
-            var skins = new[] { Color.HSVToRGB(.02f, .75f, .7f), Color.HSVToRGB(.08f, .5f, .38f), Color.HSVToRGB(.75f, .6f, .6f), Color.HSVToRGB(.78f, .8f, .42f), new Color(.2f, .5f, 1f) };
+            var types = new[] { CreatureType.Grunt, CreatureType.Hound, CreatureType.Floater, CreatureType.Boss, CreatureType.Soldier, CreatureType.Undead };
+            var skins = new[] { Color.HSVToRGB(.02f, .75f, .7f), Color.HSVToRGB(.08f, .5f, .38f), Color.HSVToRGB(.75f, .6f, .6f), Color.HSVToRGB(.78f, .8f, .42f), new Color(.2f, .5f, 1f), new Color(.45f, .55f, .4f) };
             for (int i = 0; i < types.Length; i++)
             {
                 var g = new GameObject(types[i].ToString());
                 float sc = types[i] == CreatureType.Boss ? 1.7f : 1f;
-                g.transform.position = o + new Vector3((i - 2) * 4.2f, 1.1f * sc, 8);
+                g.transform.position = o + new Vector3((i - 2.5f) * 3.6f, 1.1f * sc, 8);
                 g.transform.rotation = Quaternion.Euler(0, 180 + (i - 2) * -12f, 0);
                 CreatureBuilder.Build(this, types[i], g.transform, skins[i], sc); showObjs.Add(g);
             }

@@ -1,6 +1,6 @@
-﻿using UnityEngine;
+using UnityEngine;
 
-public enum CreatureType { Grunt, Hound, Floater, Boss, Soldier }
+public enum CreatureType { Grunt, Hound, Floater, Boss, Soldier, Undead }
 
 // Animates a creature built by CreatureBuilder. Works on host and clients alike: it derives walking speed
 // from how the transform moves and "attacking" from how close a living player is.
@@ -49,6 +49,7 @@ public class CreatureRig : MonoBehaviour
             case CreatureType.Grunt:
             case CreatureType.Boss:
             case CreatureType.Soldier:
+            case CreatureType.Undead:
                 {
                     float sw = Mathf.Sin(phase) * 45f * amp;
                     legL.localRotation = Quaternion.Euler(sw, 0, 0); legR.localRotation = Quaternion.Euler(-sw, 0, 0);
@@ -56,6 +57,11 @@ public class CreatureRig : MonoBehaviour
                     {
                         armR.localRotation = Quaternion.Euler(-90f + aimPitch, 0, 0);
                         armL.localRotation = Quaternion.Euler(-70f + aimPitch, 0, 15f);
+                    }
+                    else if (type == CreatureType.Undead)
+                    {
+                        float a = (attacking ? -85f : -62f) + Mathf.Sin(t * (attacking ? 9f : 2.2f)) * (attacking ? 22f : 10f);       // arms reaching out, swaying
+                        armL.localRotation = Quaternion.Euler(a, 0, 6f); armR.localRotation = Quaternion.Euler(a + Mathf.Sin(t * 1.7f) * 14f, 0, -6f);
                     }
                     else if (attacking)
                     {
@@ -162,23 +168,33 @@ public static class CreatureBuilder
 
     static void Humanoid(QuakerGame g, CreatureRig r, Transform m, CreatureType type, Color skin)
     {
-        bool soldier = type == CreatureType.Soldier, boss = type == CreatureType.Boss;
+        bool soldier = type == CreatureType.Soldier, boss = type == CreatureType.Boss, undead = type == CreatureType.Undead;
+        var mCloth = g.Solid(new Color(.22f, .26f, .15f)); var mHelm = g.Solid(new Color(.2f, .24f, .17f)); var mGrey = g.Solid(new Color(.52f, .6f, .5f));
         var mSkin = g.Solid(skin); var mDark = g.Solid(skin * 0.55f); var mLight = g.Solid(Color.Lerp(skin, Color.white, .25f));
         var mBone = g.Solid(new Color(.92f, .87f, .72f)); var mMetal = g.Solid(new Color(.18f, .18f, .2f));
-        var mEye = g.Glow(soldier ? new Color(.2f, .9f, 1f) : boss ? new Color(1f, .35f, .05f) : new Color(1f, .9f, .1f));
+        var mEye = g.Glow(undead ? new Color(.35f, 1f, .2f) : soldier ? new Color(.2f, .9f, 1f) : boss ? new Color(1f, .35f, .05f) : new Color(1f, .9f, .1f));
         m.localPosition = new Vector3(0, 0.1f, 0);
 
         // legs
         r.legL = Pivot(m, new Vector3(-.22f, -.35f, 0)); r.legR = Pivot(m, new Vector3(.22f, -.35f, 0));
         foreach (var lg in new[] { r.legL, r.legR })
         {
-            Prim(Cap, lg, new Vector3(0, -.4f, 0), new Vector3(.3f, .42f, .3f), soldier ? mMetal : mDark);
+            Prim(Cap, lg, new Vector3(0, -.4f, 0), new Vector3(.3f, .42f, .3f), undead ? mCloth : soldier ? mMetal : mDark);
             Prim(Cube, lg, new Vector3(0, -.78f, .08f), new Vector3(.32f, .14f, .46f), mDark);
-            if (!soldier) for (int i = -1; i <= 1; i++) ConeP(lg, new Vector3(i * .1f, -.8f, .3f), new Vector3(90, 0, 0), .035f, .14f, mBone);
+            if (undead) Prim(Cube, lg, new Vector3(0, -.78f, .08f), new Vector3(.34f, .16f, .48f), mMetal);
+            if (!soldier && !undead) for (int i = -1; i <= 1; i++) ConeP(lg, new Vector3(i * .1f, -.8f, .3f), new Vector3(90, 0, 0), .035f, .14f, mBone);
         }
         // torso / pelvis
         Prim(Cube, m, new Vector3(0, -.28f, 0), new Vector3(.6f, .25f, .4f), mDark);
-        if (soldier)
+        if (undead)
+        {
+            Prim(Cube, m, new Vector3(0, .25f, 0), new Vector3(.8f, .78f, .46f), mCloth);                         // tattered tunic
+            Prim(Cube, m, new Vector3(0, .12f, .0f), new Vector3(.84f, .06f, .5f), mMetal);                       // belt
+            for (int i = 0; i < 4; i++) Prim(Cap, m, new Vector3(-.2f, .42f - i * .12f, .24f), new Vector3(.05f, .24f, .05f), mBone, new Vector3(0, 0, 90));   // exposed ribs
+            Prim(Cube, m, new Vector3(-.2f, .3f, .235f), new Vector3(.34f, .5f, .03f), mDark);                    // torn-open chest
+            Prim(Cube, m, new Vector3(.18f, .3f, .27f), new Vector3(.3f, .45f, .06f), mMetal);                    // scrap of armor plate
+        }
+        else if (soldier)
         {
             Prim(Cube, m, new Vector3(0, .25f, 0), new Vector3(.85f, .8f, .5f), mSkin);
             Prim(Cube, m, new Vector3(0, .28f, .26f), new Vector3(.6f, .5f, .06f), mMetal);
@@ -190,7 +206,17 @@ public static class CreatureBuilder
             for (int i = 0; i < 3; i++) ConeP(m, new Vector3(0, .7f - i * .35f, -.28f - i * .02f), new Vector3(-62, 0, 0), .07f, .32f, mDark);
         }
         // head
-        if (soldier)
+        if (undead)
+        {
+            Prim(S, m, new Vector3(0, .98f, .04f), new Vector3(.5f, .55f, .52f), mGrey);                          // grey, rotting face
+            Prim(S, m, new Vector3(0, 1.17f, 0), new Vector3(.64f, .38f, .64f), mHelm);                            // battered helmet
+            Prim(Cube, m, new Vector3(0, 1.06f, .03f), new Vector3(.62f, .05f, .6f), mHelm);                       // rim
+            Prim(S, m, new Vector3(-.12f, .99f, .25f), new Vector3(.12f, .1f, .08f), mEye);
+            Prim(S, m, new Vector3(.12f, .99f, .25f), new Vector3(.1f, .08f, .08f), mEye);
+            Prim(Cube, m, new Vector3(0, .83f, .26f), new Vector3(.22f, .09f, .05f), mDark);                       // gaping mouth
+            for (int i = -2; i <= 2; i++) ConeP(m, new Vector3(i * .045f, .86f, .285f), new Vector3(180, 0, 0), .018f, .06f, mBone);
+        }
+        else if (soldier)
         {
             Prim(S, m, new Vector3(0, 1.0f, .02f), new Vector3(.55f, .55f, .58f), mMetal);
             Prim(Cube, m, new Vector3(0, .98f, .26f), new Vector3(.42f, .13f, .1f), mEye);
@@ -214,13 +240,13 @@ public static class CreatureBuilder
         }
         // arms
         r.armL = Pivot(m, new Vector3(-.55f, .55f, 0)); r.armR = Pivot(m, new Vector3(.55f, .55f, 0));
-        Prim(S, m, new Vector3(-.5f, .6f, 0), Vector3.one * (soldier ? .32f : .3f), soldier ? mMetal : mDark);
-        Prim(S, m, new Vector3(.5f, .6f, 0), Vector3.one * (soldier ? .32f : .3f), soldier ? mMetal : mDark);
+        Prim(S, m, new Vector3(-.5f, .6f, 0), Vector3.one * (soldier || undead ? .32f : .3f), soldier || undead ? mMetal : mDark);
+        Prim(S, m, new Vector3(.5f, .6f, 0), Vector3.one * (soldier || undead ? .32f : .3f), soldier || undead ? mMetal : mDark);
         foreach (var arm in new[] { r.armL, r.armR })
         {
-            Prim(Cap, arm, new Vector3(0, -.38f, 0), new Vector3(.2f, .38f, .2f), mSkin);
-            Prim(S, arm, new Vector3(0, -.78f, 0), Vector3.one * .22f, mDark);
-            if (!soldier) for (int i = -1; i <= 1; i++) ConeP(arm, new Vector3(i * .07f, -.88f, .05f), new Vector3(180, 0, 0), .03f, .22f, mBone);
+            Prim(Cap, arm, new Vector3(0, -.38f, 0), new Vector3(.2f, .38f, .2f), undead ? mCloth : mSkin);
+            Prim(S, arm, new Vector3(0, -.78f, 0), Vector3.one * .22f, undead ? mGrey : mDark);
+            if (!soldier && !undead) for (int i = -1; i <= 1; i++) ConeP(arm, new Vector3(i * .07f, -.88f, .05f), new Vector3(180, 0, 0), .03f, .22f, mBone);
         }
         if (soldier) Prim(Cube, r.armR, new Vector3(0, -.8f, 0), new Vector3(.12f, .85f, .16f), mMetal);   // rifle along the arm
     }
