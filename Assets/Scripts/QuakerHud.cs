@@ -1,0 +1,113 @@
+﻿using UnityEngine;
+
+// HUD graphics drawn in code: an icon for the current weapon's ammo, and the player's face (helmet in your colour)
+// that gets more battered as health drops.
+public partial class QuakerGame
+{
+    Texture2D[] ammoIcons, faces;
+
+    const int IconN = 64;
+    static void Box(Color[] px, int x0, int y0, int x1, int y1, Color c)
+    {
+        for (int y = Mathf.Max(0, y0); y <= Mathf.Min(IconN - 1, y1); y++)
+            for (int x = Mathf.Max(0, x0); x <= Mathf.Min(IconN - 1, x1); x++) px[y * IconN + x] = c;
+    }
+    static void Disc(Color[] px, float cx, float cy, float r, Color c, float minY = -1, float maxY = 999)
+    {
+        for (int y = 0; y < IconN; y++)
+            for (int x = 0; x < IconN; x++)
+            {
+                if (y < minY || y > maxY) continue;
+                float d = Mathf.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+                if (d <= r) px[y * IconN + x] = c;
+            }
+    }
+    static void Tri(Color[] px, int cx, int yBase, int yTop, int halfBase, Color c)
+    {
+        for (int y = yBase; y <= yTop; y++)
+        {
+            float t = (y - yBase) / (float)Mathf.Max(1, yTop - yBase);
+            int hw = Mathf.RoundToInt(halfBase * (1 - t));
+            Box(px, cx - hw, y, cx + hw, y, c);
+        }
+    }
+    static Texture2D Finish(Color[] px)
+    {
+        var t = new Texture2D(IconN, IconN, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+        t.SetPixels(px); t.Apply(); return t;
+    }
+    static Color[] Blank() { var px = new Color[IconN * IconN]; for (int i = 0; i < px.Length; i++) px[i] = Color.clear; return px; }
+
+    static Texture2D MakeAmmoIcon(int w)
+    {
+        var px = Blank();
+        Color brass = new Color(.85f, .65f, .2f), copper = new Color(.8f, .45f, .25f), steel = new Color(.7f, .72f, .78f);
+        switch (w)
+        {
+            case 0:   // pistol round
+                Box(px, 25, 8, 39, 36, brass); Box(px, 23, 8, 41, 12, new Color(.65f, .5f, .15f));
+                Disc(px, 32, 36, 7, copper, 36); Box(px, 25, 36, 39, 40, copper);
+                break;
+            case 1:   // shotgun shell
+                Box(px, 22, 8, 42, 20, brass); Box(px, 20, 8, 44, 11, new Color(.65f, .5f, .15f));
+                Box(px, 22, 21, 42, 52, new Color(.8f, .12f, .1f)); Box(px, 22, 50, 42, 53, new Color(.55f, .08f, .06f));
+                break;
+            case 2:   // three machine gun rounds
+                foreach (int ox in new[] { 14, 28, 42 })
+                {
+                    Box(px, ox, 8, ox + 8, 34, brass); Box(px, ox - 1, 8, ox + 9, 11, new Color(.65f, .5f, .15f));
+                    Disc(px, ox + 4, 34, 4.5f, copper, 34); Box(px, ox, 34, ox + 8, 38, copper);
+                }
+                break;
+            case 3:   // rocket
+                Box(px, 26, 14, 38, 42, new Color(.45f, .5f, .4f)); Tri(px, 32, 42, 58, 6, new Color(.85f, .15f, .1f));
+                Tri(px, 18, 8, 26, 8, new Color(.8f, .15f, .1f)); Tri(px, 46, 8, 26, 8, new Color(.8f, .15f, .1f));
+                Box(px, 28, 6, 36, 14, new Color(1f, .6f, .1f));
+                break;
+            case 4:   // plasma cell
+                Disc(px, 32, 32, 22, new Color(.1f, .5f, .7f, .35f));
+                Box(px, 22, 12, 42, 52, new Color(.15f, .25f, .4f)); Box(px, 25, 16, 39, 48, new Color(.2f, .9f, 1f));
+                Box(px, 27, 52, 37, 56, steel);
+                break;
+            default:  // rail slug
+                Box(px, 29, 6, 35, 56, new Color(.75f, 1f, 1f)); Tri(px, 32, 56, 62, 3, new Color(.75f, 1f, 1f));
+                Box(px, 24, 20, 40, 24, new Color(.2f, .9f, 1f)); Box(px, 24, 34, 40, 38, new Color(.2f, .9f, 1f)); Box(px, 24, 46, 40, 49, new Color(.2f, .9f, 1f));
+                break;
+        }
+        return Finish(px);
+    }
+
+    // state: 0 healthy, 1 hurt, 2 badly hurt, 3 dead
+    static Texture2D MakeFace(Color helmet, int state)
+    {
+        var px = Blank();
+        Color skin = new Color(.9f, .72f, .58f), dark = new Color(.08f, .08f, .1f), blood = new Color(.75f, .05f, .05f);
+        Box(px, 0, 0, 63, 63, new Color(.1f, .1f, .12f, .85f));
+        Box(px, 0, 0, 63, 1, helmet); Box(px, 0, 62, 63, 63, helmet); Box(px, 0, 0, 1, 63, helmet); Box(px, 62, 0, 63, 63, helmet);
+        Disc(px, 32, 24, 17, skin, 0, 29);                              // face
+        Box(px, 18, 6, 46, 18, skin);
+        Disc(px, 32, 33, 25, helmet * .85f, 30);                         // helmet dome
+        Box(px, 8, 28, 56, 33, helmet * .65f);                           // helmet rim
+        Box(px, 14, 24, 50, 32, new Color(.05f, .12f, .15f));            // visor
+        Box(px, 16, 28, 48, 30, new Color(.3f, .9f, 1f));
+        Box(px, 25, 12, 39, 13, dark);                                   // mouth
+        if (state >= 1) { Box(px, 18, 36, 21, 52, blood); Box(px, 40, 8, 52, 9, blood); Box(px, 22, 14, 24, 24, blood); }
+        if (state >= 2) { Box(px, 36, 30, 40, 55, blood); Disc(px, 30, 20, 6, new Color(.5f, .1f, .12f), 0, 28); Box(px, 25, 10, 39, 11, dark); Box(px, 28, 10, 36, 12, blood); }
+        if (state >= 3)
+        {
+            for (int i = 0; i < IconN * IconN; i++) { Color c = px[i]; float g = (c.r + c.g + c.b) / 3f * .6f; px[i] = new Color(g, g * .85f, g * .85f, c.a); }
+            for (int i = 0; i < 9; i++) { Box(px, 16 + i, 28 + i / 1, 17 + i, 28 + i, blood); }
+            Box(px, 22, 12, 42, 13, dark);
+        }
+        return Finish(px);
+    }
+
+    void EnsureHudArt()
+    {
+        if (ammoIcons != null) return;
+        ammoIcons = new Texture2D[Weapons.Count];
+        for (int i = 0; i < Weapons.Count; i++) ammoIcons[i] = MakeAmmoIcon(i);
+        faces = new Texture2D[4];
+        for (int i = 0; i < 4; i++) faces[i] = MakeFace(AvatarColor(localId), i);
+    }
+}

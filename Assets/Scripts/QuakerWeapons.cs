@@ -82,7 +82,6 @@ public static class WeaponModels
                 P(Cyl, root, new Vector3(0, .03f, .3f), new Vector3(.2f, .45f, .2f), olive, new Vector3(90, 0, 0));
                 P(Cyl, root, new Vector3(0, .03f, .78f), new Vector3(.24f, .03f, .24f), dark, new Vector3(90, 0, 0));
                 Cone(root, new Vector3(0, .03f, .66f), new Vector3(90, 0, 0), .09f, .22f, red);
-                P(Cyl, root, new Vector3(0, .03f, -.17f), new Vector3(.25f, .02f, .25f), dark, new Vector3(90, 0, 0));
                 P(Cube, root, new Vector3(0, -.12f, .08f), new Vector3(.07f, .2f, .09f), dark, new Vector3(-8, 0, 0));
                 P(Cube, root, new Vector3(0, .17f, .2f), new Vector3(.03f, .06f, .12f), steel);
                 break;
@@ -118,6 +117,7 @@ public class GunView : MonoBehaviour
         cam = camera; transform.SetParent(camera, false); transform.localPosition = Rest;
         models = new Transform[Weapons.Count];
         for (int i = 0; i < Weapons.Count; i++) { models[i] = WeaponModels.Build(g, i, transform); models[i].gameObject.SetActive(false); }
+        models[3].localScale = Vector3.one * .6f; models[3].localPosition = new Vector3(-.03f, .02f, -.08f);   // the launcher is big: keep it out of the way
         lastPos = camera.position;
     }
 
