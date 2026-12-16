@@ -1,0 +1,126 @@
+using System.Linq;
+using UnityEngine;
+
+public partial class QuakerGame
+{
+    GUIStyle big, small, center, tag;
+    bool stylesReady;
+
+    void EnsureStyles()
+    {
+        if (stylesReady) return;
+        stylesReady = true;
+        big = new GUIStyle(GUI.skin.label) { fontSize = 40, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+        small = new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold };
+        center = new GUIStyle(GUI.skin.label) { fontSize = 18, alignment = TextAnchor.MiddleCenter, wordWrap = true };
+        tag = new GUIStyle(GUI.skin.label) { fontSize = 14, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+        GUI.skin.button.fontSize = 18; GUI.skin.textField.fontSize = 18; GUI.skin.label.fontSize = 16;
+    }
+
+    void OnGUI()
+    {
+        EnsureStyles();
+        if (!started) DrawMenu(); else DrawHud();
+    }
+
+    void DrawMenu()
+    {
+        float w = 460, h = 420;
+        GUILayout.BeginArea(new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h), GUI.skin.box);
+        GUILayout.Label("QUAKER 3D", big);
+        GUILayout.Space(6);
+        GUILayout.BeginHorizontal(); GUILayout.Label("Name", GUILayout.Width(60)); playerName = GUILayout.TextField(playerName, 16); GUILayout.EndHorizontal();
+        GUILayout.Space(8);
+        if (connecting)
+        {
+            GUILayout.Label(netStatus, center);
+            if (GUILayout.Button("Cancel", GUILayout.Height(36))) CancelJoin();
+        }
+        else
+        {
+            if (GUILayout.Button("Solo (co-op campaign)", GUILayout.Height(36))) BeginGame(NetRole.Offline, GameMode.Coop);
+            if (GUILayout.Button("Host Co-op  (up to 8 players)", GUILayout.Height(36))) BeginGame(NetRole.Host, GameMode.Coop);
+            if (GUILayout.Button("Host PvP Deathmatch  (first to " + FragLimit + ")", GUILayout.Height(36))) BeginGame(NetRole.Host, GameMode.Pvp);
+            GUILayout.Space(8);
+            GUILayout.Label("Join a game (host IP, e.g. 192.168.1.20 or 1.2.3.4:7777):");
+            joinIp = GUILayout.TextField(joinIp, 64);
+            if (GUILayout.Button("Join", GUILayout.Height(36))) BeginJoin();
+            GUILayout.Space(4);
+            GUILayout.Label(netStatus, center);
+        }
+        GUILayout.EndArea();
+    }
+
+    void DrawHud()
+    {
+        var ps = players[localId];
+        if (hurt > 0) { GUI.color = new Color(1, 0, 0, hurt * .4f); GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture); }
+        if (flash > 0) { GUI.color = new Color(1, .8f, .3f, flash * .25f); GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture); }
+        GUI.color = Color.white;
+        float cx = Screen.width / 2f, cy = Screen.height / 2f;
+        GUI.DrawTexture(new Rect(cx - 1, cy - 8, 2, 16), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(cx - 8, cy - 1, 16, 2), Texture2D.whiteTexture);
+
+        GUI.color = ps.health > 30 ? Color.white : Color.red;
+        GUI.Label(new Rect(20, Screen.height - 60, 300, 50), "HEALTH " + ps.health, small);
+        GUI.color = ps.ammo > 0 ? Color.yellow : Color.red;
+        GUI.Label(new Rect(Screen.width - 260, Screen.height - 60, 260, 50), "AMMO " + ps.ammo, small);
+        GUI.color = Color.white;
+        string top = mode == GameMode.Pvp ? $"FRAGS {ps.kills}/{FragLimit}" : $"KILLS {ps.kills}   ENEMIES LEFT {enemies.Count(e => !e.dead)}";
+        GUI.Label(new Rect(20, 10, 600, 40), top, small);
+        string info = role == NetRole.Host ? hostInfo : role == NetRole.Client ? "Connected  |  " + players.Count + " players" : "Solo";
+        GUI.Label(new Rect(20, 46, 900, 30), info + "   [Tab] scoreboard   [Esc] menu", GUI.skin.label);
+
+        // name tags
+        var c = cam ? cam.GetComponent<Camera>() : null;
+        if (c != null)
+            foreach (var p in players.Values)
+            {
+                if (p.id == localId || !p.alive) continue;
+                Vector3 sp = c.WorldToScreenPoint(p.pos + Vector3.up * 1.5f);
+                if (sp.z > 0) GUI.Label(new Rect(sp.x - 80, Screen.height - sp.y - 12, 160, 24), p.name, tag);
+            }
+
+        if (phase == Phase.Over)
+        {
+            string head = mode == GameMode.Pvp ? (players.TryGetValue(winnerId, out var w) ? w.name + " WINS!" : "ROUND OVER") : "LEVEL CLEARED";
+            GUI.Label(new Rect(0, 0, Screen.width, Screen.height), head + "\nNext round in " + Mathf.CeilToInt(Mathf.Max(0, phaseEnd - Time.time)), big);
+        }
+        else if (!ps.alive)
+        {
+            int left = role == NetRole.Client ? ps.respawnIn : Mathf.CeilToInt(Mathf.Max(0, ps.respawnAt - Time.time));
+            GUI.color = Color.red;
+            GUI.Label(new Rect(0, 0, Screen.width, Screen.height), "YOU DIED\nRespawning in " + left, big);
+            GUI.color = Color.white;
+        }
+
+        if (Input.GetKey(KeyCode.Tab)) DrawScoreboard();
+
+        if (!bot && Cursor.lockState != CursorLockMode.Locked)
+        {
+            float pw = 300, ph = 170;
+            GUILayout.BeginArea(new Rect((Screen.width - pw) / 2, (Screen.height - ph) / 2, pw, ph), GUI.skin.box);
+            GUILayout.Label("PAUSED", big);
+            if (GUILayout.Button("Resume", GUILayout.Height(36))) Cursor.lockState = CursorLockMode.Locked;
+            if (GUILayout.Button(role == NetRole.Offline ? "Quit to menu" : "Leave game", GUILayout.Height(36))) QuitToMenu();
+            GUILayout.EndArea();
+        }
+    }
+
+    void DrawScoreboard()
+    {
+        var list = players.Values.OrderByDescending(p => p.kills).ThenBy(p => p.deaths).ToList();
+        float w = 460, h = 60 + list.Count * 30;
+        GUILayout.BeginArea(new Rect((Screen.width - w) / 2, 120, w, h), GUI.skin.box);
+        GUILayout.Label("SCOREBOARD", center);
+        foreach (var p in list)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label((p.id == localId ? "> " : "  ") + p.name, GUILayout.Width(240));
+            GUILayout.Label("K " + p.kills, GUILayout.Width(70));
+            GUILayout.Label("D " + p.deaths, GUILayout.Width(70));
+            GUILayout.EndHorizontal();
+        }
+        GUILayout.EndArea();
+    }
+}
