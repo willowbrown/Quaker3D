@@ -119,6 +119,33 @@ public partial class QuakerGame
             if (((p.owned >> w) & 1) != 0) p.ammos[w] = Mathf.Min(Weapons.All[w].maxAmmo, p.ammos[w] + Weapons.All[w].boxAmmo);
     }
 
+    // A better armor replaces the one you wear; the same or a worse one only tops it up.
+    bool GiveArmor(PlayerState p, int tier)
+    {
+        var def = Armors.All[tier];
+        if (tier > p.armorTier) { p.armorTier = tier; p.armor = Mathf.Max(p.armor, def.points); return true; }
+        int cap = Armors.All[p.armorTier].points;
+        if (p.armor >= cap) return false;
+        p.armor = Mathf.Min(cap, p.armor + def.points / 2);
+        return true;
+    }
+
+    void SpawnArmorPickup(Vector3 pos, int tier)
+    {
+        var g = new GameObject("Pickup " + Armors.All[tier].name);
+        g.transform.SetParent(levelRoot.transform);
+        g.transform.position = pos + Vector3.up * 1.1f;
+        var model = ArmorModels.Build(this, tier, g.transform);
+        model.localScale = Vector3.one * 1.5f;
+        var halo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        DestroyImmediate(halo.GetComponent<Collider>());
+        halo.transform.SetParent(g.transform, false); halo.transform.localScale = Vector3.one * .22f;
+        halo.transform.localPosition = new Vector3(0, -.6f, 0);
+        halo.GetComponent<Renderer>().sharedMaterial = Glow(Armors.All[tier].color);
+        var pk = g.AddComponent<Pickup>(); pk.armorTier = tier;
+        pickups.Add(pk);
+    }
+
     void SpawnWeaponPickup(Vector3 pos, int w)
     {
         var g = new GameObject("Pickup " + Weapons.All[w].name);
@@ -141,6 +168,8 @@ public partial class QuakerGame
     {
         var def = Weapons.All[Mathf.Clamp(w, 0, Weapons.Count - 1)];
         Vector3 d = to - from; float len = d.magnitude; if (len < 0.01f) return;
+        Sfx.Play(Sfx.Shot0 + Mathf.Clamp(w, 0, Weapons.Count - 1), from);
+        if (def.kind == 1) Sfx.Play(Sfx.Explosion, to);
         // shots leave the end of the barrel: your own gun model, or the rifle of the soldier who fired
         Vector3 start = from + d / len * 0.6f + Vector3.down * 0.25f;
         if (shooter == localId && gun != null) start = gun.Muzzle(w);

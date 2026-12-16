@@ -237,6 +237,7 @@ public partial class QuakerGame
             w.Write(p.alive); w.Write(p.spawnSeq);
             w.Write((byte)Mathf.Clamp(Mathf.CeilToInt(p.respawnAt - t), 0, 99));
             w.Write(p.owned); for (int i = 0; i < Weapons.Count; i++) w.Write((short)p.ammos[i]);
+            w.Write((short)p.armor); w.Write((sbyte)p.armorTier);
         }
         w.Write((byte)enemies.Count);
         foreach (var e in enemies) { w.Write(!e.dead); W(w, e.transform.position); w.Write(e.transform.eulerAngles.y); }
@@ -287,15 +288,16 @@ public partial class QuakerGame
             int hp = r.ReadInt16(), kills = r.ReadInt16(), deaths = r.ReadInt16();
             bool alive = r.ReadBoolean(); byte seq = r.ReadByte(); int rin = r.ReadByte();
             byte owned = r.ReadByte(); var ammos = new int[Weapons.Count]; for (int k = 0; k < Weapons.Count; k++) ammos[k] = r.ReadInt16();
+            int armor = r.ReadInt16(), armorTier = r.ReadSByte();
             seen.Add(id);
             if (!players.TryGetValue(id, out var p)) { p = new PlayerState { id = id, spawnSeq = seq }; players[id] = p; if (id != localId) p.pos = pos; }
             if (id == localId)
             {
-                if (hp < p.health && alive) hurt = 1;
+                if (hp < p.health && alive) { hurt = 1; PlayLocal(Sfx.Hurt); }
                 if (seq != p.spawnSeq) { Teleport(pos); p.pos = pos; }
             }
             else { p.pos = pos; p.yaw = yw; p.pitch = pt; }
-            p.name = name; p.health = hp; p.owned = owned; p.ammos = ammos; p.kills = kills; p.deaths = deaths;
+            p.name = name; p.health = hp; p.owned = owned; p.ammos = ammos; p.armor = armor; p.armorTier = armorTier; p.kills = kills; p.deaths = deaths;
             p.alive = alive; p.spawnSeq = seq; p.respawnIn = rin;
         }
         List<PlayerState> gone = null;
@@ -309,7 +311,7 @@ public partial class QuakerGame
             if (i >= enemies.Count) continue;
             var e = enemies[i]; e.netPos = pos; e.netYaw = yw;
             if (e.dead && alive) { e.dead = false; e.transform.position = pos; e.gameObject.SetActive(true); }
-            else if (!e.dead && !alive) { e.dead = true; SpawnGibs(e.transform.position, e.rig.gibColor, e.boss ? 2.2f : 1f); e.gameObject.SetActive(false); }
+            else if (!e.dead && !alive) { e.dead = true; SpawnGibs(e.transform.position, e.rig.gibColor, e.boss ? 2.2f : 1f); SpawnCorpse(e.rig, e.transform.position, e.boss ? 2.2f : 1f); e.gameObject.SetActive(false); }
         }
         int pn = r.ReadByte();
         for (int i = 0; i < pn; i++) { bool on = r.ReadBoolean(); if (i < pickups.Count) pickups[i].gameObject.SetActive(on); }

@@ -1,10 +1,10 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 // HUD graphics drawn in code: an icon for the current weapon's ammo, and the player's face (helmet in your colour)
 // that gets more battered as health drops.
 public partial class QuakerGame
 {
-    Texture2D[] ammoIcons, faces;
+    Texture2D[] ammoIcons, faces, armorIcons;
 
     const int IconN = 64;
     static void Box(Color[] px, int x0, int y0, int x1, int y1, Color c)
@@ -77,6 +77,23 @@ public partial class QuakerGame
         return Finish(px);
     }
 
+    static Texture2D MakeArmorIcon(int tier)
+    {
+        var px = Blank();
+        Color c = Armors.All[tier].color, d = c * .55f; d.a = 1; Color l = Color.Lerp(c, Color.white, .4f);
+        int sh = 3 + tier;                                                    // shoulder pads grow with the tier
+        Box(px, 18, 8, 46, 44, c);
+        Box(px, 18 - sh, 34, 22, 50 + tier / 2, d); Box(px, 42, 34, 46 + sh, 50 + tier / 2, d);
+        Box(px, 25, 44, 39, 58, Color.clear);                                 // neckline
+        Box(px, 18, 8, 46, 13, d);                                            // belt
+        if (tier >= 1) Box(px, 24, 18, 40, 38, l);
+        if (tier >= 2) { Box(px, 18, 14, 22, 30, d); Box(px, 42, 14, 46, 30, d); }
+        if (tier >= 3) Disc(px, 32, 52, 7, l, 48);                            // helmet crest
+        if (tier >= 4) Disc(px, 32, 28, 5, Color.white);
+        if (tier >= 5) { Tri(px, 14, 50, 62, 4, l); Tri(px, 50, 50, 62, 4, l); }
+        return Finish(px);
+    }
+
     // state: 0 healthy, 1 hurt, 2 badly hurt, 3 dead
     static Texture2D MakeFace(Color helmet, int state)
     {
@@ -107,6 +124,8 @@ public partial class QuakerGame
         if (ammoIcons != null) return;
         ammoIcons = new Texture2D[Weapons.Count];
         for (int i = 0; i < Weapons.Count; i++) ammoIcons[i] = MakeAmmoIcon(i);
+        armorIcons = new Texture2D[Armors.Count];
+        for (int i = 0; i < Armors.Count; i++) armorIcons[i] = MakeArmorIcon(i);
         faces = new Texture2D[4];
         for (int i = 0; i < 4; i++) faces[i] = MakeFace(AvatarColor(localId), i);
     }

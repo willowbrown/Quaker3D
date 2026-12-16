@@ -1,0 +1,126 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// Dark, muddy, low-resolution dungeon look: chunky pixel textures drawn in code (original art, no image files),
+// dim ambient light and flickering torches.
+public struct LevelTheme
+{
+    public Color wall, mortar, floor, ceil, light, ambient, fog;
+    public static readonly LevelTheme[] All =
+    {
+        new LevelTheme { wall = new Color(.50f,.38f,.26f), mortar = new Color(.22f,.17f,.12f), floor = new Color(.36f,.30f,.24f), ceil = new Color(.24f,.19f,.15f), light = new Color(1f,.62f,.28f), ambient = new Color(.17f,.13f,.10f), fog = new Color(.07f,.05f,.035f) },   // brown stone
+        new LevelTheme { wall = new Color(.40f,.40f,.43f), mortar = new Color(.17f,.17f,.19f), floor = new Color(.30f,.30f,.32f), ceil = new Color(.20f,.20f,.22f), light = new Color(.95f,.75f,.45f), ambient = new Color(.12f,.13f,.16f), fog = new Color(.04f,.045f,.06f) }, // grey slate
+        new LevelTheme { wall = new Color(.38f,.40f,.24f), mortar = new Color(.15f,.16f,.09f), floor = new Color(.28f,.29f,.20f), ceil = new Color(.18f,.20f,.12f), light = new Color(1f,.75f,.35f),  ambient = new Color(.11f,.13f,.08f), fog = new Color(.04f,.05f,.03f) },   // mossy olive
+        new LevelTheme { wall = new Color(.50f,.28f,.20f), mortar = new Color(.20f,.10f,.08f), floor = new Color(.34f,.24f,.20f), ceil = new Color(.22f,.13f,.10f), light = new Color(1f,.45f,.20f),  ambient = new Color(.17f,.09f,.07f), fog = new Color(.07f,.03f,.02f) },   // rust red
+        new LevelTheme { wall = new Color(.30f,.34f,.45f), mortar = new Color(.12f,.14f,.20f), floor = new Color(.24f,.27f,.34f), ceil = new Color(.15f,.17f,.24f), light = new Color(.55f,.70f,1f),   ambient = new Color(.09f,.11f,.17f), fog = new Color(.03f,.04f,.07f) },   // cold blue
+        new LevelTheme { wall = new Color(.55f,.45f,.30f), mortar = new Color(.25f,.20f,.12f), floor = new Color(.40f,.34f,.24f), ceil = new Color(.28f,.22f,.15f), light = new Color(1f,.70f,.30f),  ambient = new Color(.19f,.15f,.11f), fog = new Color(.08f,.06f,.04f) },   // dusty tan
+    };
+}
+
+public static class QuakerTextures
+{
+    // Tileable fractal value noise in 0..1.
+    static float[] Noise(int n, int seed)
+    {
+        var r = new System.Random(seed);
+        var res = new float[n * n];
+        int[] grids = { 4, 8, 16 }; float[] amp = { .5f, .3f, .2f };
+        for (int o = 0; o < grids.Length; o++)
+        {
+            int g = grids[o]; var a = new float[g * g];
+            for (int i = 0; i < a.Length; i++) a[i] = (float)r.NextDouble();
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float fx = (float)x / n * g, fy = (float)y / n * g;
+                    int x0 = (int)fx, y0 = (int)fy; float tx = fx - x0, ty = fy - y0;
+                    tx = tx * tx * (3 - 2 * tx); ty = ty * ty * (3 - 2 * ty);
+                    int x1 = (x0 + 1) % g, y1 = (y0 + 1) % g;
+                    float v = Mathf.Lerp(Mathf.Lerp(a[y0 * g + x0], a[y0 * g + x1], tx), Mathf.Lerp(a[y1 * g + x0], a[y1 * g + x1], tx), ty);
+                    res[y * n + x] += v * amp[o];
+                }
+        }
+        return res;
+    }
+
+    static Texture2D Finish(Color[] px, int n)
+    {
+        var t = new Texture2D(n, n, TextureFormat.RGBA32, true) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat, anisoLevel = 1 };
+        t.SetPixels(px); t.Apply(true); return t;
+    }
+
+    // Rows of blocks with mortar lines, bevelled edges, per-block colour and muddy mottling.
+    // fixedW > 0 gives equal-width slabs (floor flagstones), otherwise random block widths.
+    public static Texture2D Blocks(int n, int seed, Color baseCol, Color mortar, int rows, int fixedW)
+    {
+        var r = new System.Random(seed);
+        var nz = Noise(n, seed + 11); var px = new Color[n * n];
+        int rh = n / rows;
+        for (int row = 0; row < rows; row++)
+        {
+            var starts = new List<int>(); int pos = 0;
+            while (pos < n)
+            {
+                starts.Add(pos);
+                int w = fixedW > 0 ? fixedW : r.Next(n / 4, n / 2 + 1);
+                pos += w;
+            }
+            int off = fixedW > 0 ? (row % 2) * fixedW / 2 : r.Next(n);
+            var tint = new float[starts.Count]; for (int i = 0; i < tint.Length; i++) tint[i] = .78f + (float)r.NextDouble() * .4f;
+            for (int ly = 0; ly < rh; ly++)
+                for (int x = 0; x < n; x++)
+                {
+                    int sx = (x - off + n * 2) % n, bi = 0;
+                    for (int i = 0; i < starts.Count; i++) if (starts[i] <= sx) bi = i;
+                    int bx = sx - starts[bi]; int bw = (bi + 1 < starts.Count ? starts[bi + 1] : n) - starts[bi];
+                    int y = row * rh + ly;
+                    float m = nz[y * n + x];
+                    float grain = 1f + ((float)r.NextDouble() - .5f) * .16f;
+                    Color c;
+                    if (ly >= rh - 2 || bx >= bw - 2) c = mortar * (.7f + m * .6f) * grain;           // mortar gap
+                    else
+                    {
+                        float edge = (ly == 0 || bx == 0) ? 1.25f : (ly == rh - 3 || bx == bw - 3) ? .72f : 1f;   // bevel
+                        c = baseCol * tint[bi] * (.62f + m * .85f) * edge * grain;
+                    }
+                    c.a = 1; px[y * n + x] = c;
+                }
+        }
+        return Finish(px, n);
+    }
+
+    // Rough rock / plaster for ceilings: blotchy with a few dark cracks.
+    public static Texture2D Rough(int n, int seed, Color baseCol)
+    {
+        var r = new System.Random(seed); var nz = Noise(n, seed + 5); var px = new Color[n * n];
+        for (int i = 0; i < px.Length; i++)
+        {
+            float g = 1f + ((float)r.NextDouble() - .5f) * .2f;
+            var c = baseCol * (.6f + nz[i] * .9f) * g; c.a = 1; px[i] = c;
+        }
+        for (int k = 0; k < 4; k++)
+        {
+            int x = r.Next(n), y = r.Next(n);
+            for (int s = 0; s < n / 2; s++)
+            {
+                x = (x + r.Next(-1, 2) + n) % n; y = (y + r.Next(0, 2) + n) % n;
+                var c = px[y * n + x]; px[y * n + x] = new Color(c.r * .35f, c.g * .35f, c.b * .35f, 1);
+            }
+        }
+        return Finish(px, n);
+    }
+}
+
+// Torches flicker like candlelight.
+public class TorchFlicker : MonoBehaviour
+{
+    public Light lamp; public Transform flame; public float baseIntensity = 1.5f; float seed;
+    public void Init(Light l, Transform f, float b) { lamp = l; flame = f; baseIntensity = b; }
+    void Start() { seed = Random.value * 100f; }
+    void Update()
+    {
+        float f = .78f + .45f * Mathf.PerlinNoise(Time.time * 9f, seed) + .1f * Mathf.PerlinNoise(Time.time * 23f, seed + 7);
+        if (lamp) lamp.intensity = baseIntensity * f;
+        if (flame) flame.localScale = new Vector3(.2f, .38f * (.8f + .4f * f), .2f);
+    }
+}

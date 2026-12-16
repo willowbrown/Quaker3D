@@ -20,40 +20,156 @@ public partial class QuakerGame
     void OnGUI()
     {
         EnsureStyles();
-        if (!started) DrawMenu(); else DrawHud();
+        if (!started) DrawMenu(); else { DrawHud(); }
     }
+
+    enum MenuPage { Main, Single, Multi, Options }
+    static MenuPage nextPage = MenuPage.Main; MenuPage page = nextPage; int optTab; GUIStyle menuBtn;
 
     void DrawMenu()
     {
-        float w = 480, h = 480;
+        if (menuBtn == null) menuBtn = new GUIStyle(GUI.skin.button) { fontSize = 22 };
+        if (connecting) page = MenuPage.Multi;
+        bool inGame = started;
+        if (inGame) { GUI.color = new Color(0, 0, 0, .55f); GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture); GUI.color = Color.white; }
+        float w = 520, h = page == MenuPage.Multi ? 560 : page == MenuPage.Options ? 470 : inGame ? 440 : 380;
         GUILayout.BeginArea(new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h), GUI.skin.box);
         GUILayout.Label("QUAKER 3D", big);
-        GUILayout.Space(6);
-        GUILayout.BeginHorizontal(); GUILayout.Label("Name", GUILayout.Width(60)); playerName = GUILayout.TextField(playerName, 16); GUILayout.EndHorizontal();
-        GUILayout.Space(8);
-        if (connecting)
+        GUILayout.Space(10);
+        switch (page)
         {
-            GUILayout.Label(netStatus, center);
-            if (GUILayout.Button("Cancel", GUILayout.Height(36))) CancelJoin();
+            case MenuPage.Main:
+                if (inGame)
+                {
+                    GUILayout.Label(role == NetRole.Offline ? "GAME PAUSED" : "GAME IN PROGRESS", center);
+                    if (GUILayout.Button("Resume Game", menuBtn, GUILayout.Height(52))) Cursor.lockState = CursorLockMode.Locked;
+                }
+                if (GUILayout.Button("Single Player", menuBtn, GUILayout.Height(52))) { if (inGame) QuitToMenuPage(MenuPage.Single); else page = MenuPage.Single; }
+                if (GUILayout.Button("Multiplayer", menuBtn, GUILayout.Height(52))) { if (inGame) QuitToMenuPage(MenuPage.Multi); else page = MenuPage.Multi; }
+                if (GUILayout.Button("Options", menuBtn, GUILayout.Height(52))) page = MenuPage.Options;
+                if (GUILayout.Button("Quit", menuBtn, GUILayout.Height(52)))
+                {
+                    QuakerSettings.Save();
+#if UNITY_EDITOR
+                    UnityEditor.EditorApplication.isPlaying = false;
+#endif
+                    Application.Quit();
+                }
+                break;
+
+            case MenuPage.Single:
+                GUILayout.Label("Single Player - 12-level campaign", center);
+                GUILayout.Space(6);
+                GUILayout.Label("Difficulty");
+                difficulty = (Difficulty)GUILayout.Toolbar((int)difficulty, new[] { "Easy", "Normal", "Hard" }, GUILayout.Height(40));
+                GUILayout.Space(14);
+                if (GUILayout.Button("Start Campaign", menuBtn, GUILayout.Height(52))) BeginGame(NetRole.Offline, GameMode.Coop);
+                if (GUILayout.Button("Back", menuBtn, GUILayout.Height(44))) page = MenuPage.Main;
+                break;
+
+            case MenuPage.Multi:
+                GUILayout.BeginHorizontal(); GUILayout.Label("Name", GUILayout.Width(60)); playerName = GUILayout.TextField(playerName, 16); GUILayout.EndHorizontal();
+                GUILayout.Space(8);
+                if (connecting)
+                {
+                    GUILayout.Label(netStatus, center);
+                    if (GUILayout.Button("Cancel", menuBtn, GUILayout.Height(44))) CancelJoin();
+                }
+                else
+                {
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Label("Co-op difficulty", GUILayout.Width(140));
+                    difficulty = (Difficulty)GUILayout.Toolbar((int)difficulty, new[] { "Easy", "Normal", "Hard" }, GUILayout.Height(30));
+                    GUILayout.EndHorizontal();
+                    GUILayout.Space(4);
+                    if (GUILayout.Button("Host Co-op  (up to 8 players)", menuBtn, GUILayout.Height(44))) BeginGame(NetRole.Host, GameMode.Coop);
+                    if (GUILayout.Button("Host PvP Deathmatch  (first to " + FragLimit + ")", menuBtn, GUILayout.Height(44))) BeginGame(NetRole.Host, GameMode.Pvp);
+                    GUILayout.Space(8);
+                    GUILayout.Label("Join a game (host IP, e.g. 192.168.1.20 or 1.2.3.4:7777):");
+                    joinIp = GUILayout.TextField(joinIp, 64);
+                    if (GUILayout.Button("Join", menuBtn, GUILayout.Height(44))) BeginJoin();
+                    GUILayout.Space(2);
+                    GUILayout.Label(netStatus, center);
+                    if (GUILayout.Button("Back", menuBtn, GUILayout.Height(40))) page = MenuPage.Main;
+                }
+                break;
+
+            case MenuPage.Options:
+                DrawOptions();
+                GUILayout.FlexibleSpace();
+                if (GUILayout.Button("Back", menuBtn, GUILayout.Height(44))) { QuakerSettings.Save(); page = MenuPage.Main; }
+                break;
+        }
+        GUILayout.EndArea();
+    }
+
+    GUIStyle sliderTrack, sliderThumb;
+    static Texture2D Flat(Color c) { var t = new Texture2D(1, 1); t.SetPixel(0, 0, c); t.Apply(); return t; }
+
+    float SliderRow(string label, float v, float min, float max, string fmt)
+    {
+        if (sliderTrack == null)
+        {
+            sliderTrack = new GUIStyle(GUI.skin.horizontalSlider) { fixedHeight = 10, margin = new RectOffset(4, 4, 10, 4) }; sliderTrack.normal.background = Flat(new Color(.35f, .35f, .38f));
+            sliderThumb = new GUIStyle(GUI.skin.horizontalSliderThumb) { fixedWidth = 16, fixedHeight = 26 }; sliderThumb.normal.background = Flat(new Color(1f, .62f, .2f)); sliderThumb.hover.background = sliderThumb.normal.background; sliderThumb.active.background = sliderThumb.normal.background;
+        }
+        GUILayout.BeginHorizontal();
+        GUILayout.Label(label, GUILayout.Width(170));
+        v = GUILayout.HorizontalSlider(v, min, max, sliderTrack, sliderThumb, GUILayout.Width(200));
+        GUILayout.Label(string.Format(fmt, v), GUILayout.Width(70));
+        GUILayout.EndHorizontal();
+        GUILayout.Space(6);
+        return v;
+    }
+
+    // Sound and video settings; used by the main menu and the pause menu.
+    void DrawOptions()
+    {
+        optTab = GUILayout.Toolbar(optTab, new[] { "Sound", "Video" }, GUILayout.Height(38));
+        GUILayout.Space(14);
+        if (optTab == 0)
+        {
+            float m = SliderRow("Master volume", QuakerSettings.master, 0, 1, "{0:P0}");
+            if (!Mathf.Approximately(m, QuakerSettings.master)) { QuakerSettings.master = m; AudioListener.volume = m; }
+            QuakerSettings.effects = SliderRow("Effects volume", QuakerSettings.effects, 0, 1, "{0:P0}");
+            GUILayout.Space(6);
+            if (GUILayout.Button("Test sound", GUILayout.Height(36))) { Sfx.Play(Sfx.Shot0 + 1, cam ? cam.position : Vector3.zero); }
         }
         else
         {
+            bool fs = GUILayout.Toggle(QuakerSettings.fullscreen, "  Fullscreen", GUILayout.Height(28));
+            var res = QuakerSettings.Resolutions();
+            int ri = res.FindIndex(r => r.x == (QuakerSettings.resW > 0 ? QuakerSettings.resW : Screen.width) && r.y == (QuakerSettings.resW > 0 ? QuakerSettings.resH : Screen.height));
+            if (ri < 0) ri = res.Count - 1;
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Difficulty (solo / co-op)", GUILayout.Width(210));
-            difficulty = (Difficulty)GUILayout.Toolbar((int)difficulty, new[] { "Easy", "Normal", "Hard" }, GUILayout.Height(30));
+            GUILayout.Label("Resolution", GUILayout.Width(120));
+            int nri = ri;
+            if (GUILayout.Button("<", GUILayout.Width(36))) nri = (ri + res.Count - 1) % res.Count;
+            GUILayout.Label(res[ri].x + " x " + res[ri].y, center, GUILayout.Width(170));
+            if (GUILayout.Button(">", GUILayout.Width(36))) nri = (ri + 1) % res.Count;
             GUILayout.EndHorizontal();
-            GUILayout.Space(4);
-            if (GUILayout.Button("Solo (12-level campaign)", GUILayout.Height(36))) BeginGame(NetRole.Offline, GameMode.Coop);
-            if (GUILayout.Button("Host Co-op  (up to 8 players)", GUILayout.Height(36))) BeginGame(NetRole.Host, GameMode.Coop);
-            if (GUILayout.Button("Host PvP Deathmatch  (first to " + FragLimit + ")", GUILayout.Height(36))) BeginGame(NetRole.Host, GameMode.Pvp);
-            GUILayout.Space(8);
-            GUILayout.Label("Join a game (host IP, e.g. 192.168.1.20 or 1.2.3.4:7777):");
-            joinIp = GUILayout.TextField(joinIp, 64);
-            if (GUILayout.Button("Join", GUILayout.Height(36))) BeginJoin();
-            GUILayout.Space(4);
-            GUILayout.Label(netStatus, center);
+            if (nri != ri || fs != QuakerSettings.fullscreen)
+            {
+                QuakerSettings.fullscreen = fs; QuakerSettings.resW = res[nri].x; QuakerSettings.resH = res[nri].y;
+                QuakerSettings.ApplyResolution();
+            }
+            GUILayout.Space(6);
+            var qn = QualitySettings.names; int q = Mathf.Clamp(QuakerSettings.quality < 0 ? QualitySettings.GetQualityLevel() : QuakerSettings.quality, 0, qn.Length - 1);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Graphics quality", GUILayout.Width(150));
+            int nq = q;
+            if (GUILayout.Button("<", GUILayout.Width(36))) nq = (q + qn.Length - 1) % qn.Length;
+            GUILayout.Label(qn[q], center, GUILayout.Width(140));
+            if (GUILayout.Button(">", GUILayout.Width(36))) nq = (q + 1) % qn.Length;
+            GUILayout.EndHorizontal();
+            if (nq != q || QuakerSettings.quality < 0) { QuakerSettings.quality = nq; if (nq != q) QualitySettings.SetQualityLevel(nq, true); }
+            GUILayout.Space(6);
+            bool vs = GUILayout.Toggle(QuakerSettings.vsync, "  Vertical sync", GUILayout.Height(28));
+            if (vs != QuakerSettings.vsync) { QuakerSettings.vsync = vs; QualitySettings.vSyncCount = vs ? 1 : 0; }
+            GUILayout.Space(6);
+            float f = SliderRow("Field of view", QuakerSettings.fov, 60, 110, "{0:0}°");
+            if (!Mathf.Approximately(f, QuakerSettings.fov)) { QuakerSettings.fov = f; if (cam) { var cc2 = cam.GetComponent<Camera>(); if (cc2) cc2.fieldOfView = f; } }
         }
-        GUILayout.EndArea();
     }
 
     void DrawHud()
@@ -84,6 +200,13 @@ public partial class QuakerGame
         GUI.color = Color.white; GUI.DrawTexture(new Rect(fx, by, box, box), faces[fs]);
         if (hurt > 0) { GUI.color = new Color(1, 0, 0, hurt * .5f); GUI.DrawTexture(new Rect(fx, by, box, box), Texture2D.whiteTexture); }
         GUI.color = ps.health > 30 ? Color.white : Color.red; GUI.Label(new Rect(fx + box + 10 * sc, by, 200 * sc, box), ps.health.ToString(), num);
+
+        // armor: a picture of the armor you wear with the points left to its right
+        float arx = fx + box + 150 * sc; bool wearing = ps.armorTier >= 0 && ps.armor > 0;
+        int at = wearing ? ps.armorTier : 0;
+        GUI.color = wearing ? Color.white : new Color(1, 1, 1, .22f); GUI.DrawTexture(new Rect(arx, by, box, box), armorIcons[at]);
+        if (wearing) { GUI.color = Armors.All[at].color; GUI.Label(new Rect(arx + box + 10 * sc, by, 220 * sc, 24 * sc), Armors.All[at].name.ToUpper(), wname); }
+        GUI.color = wearing ? Color.white : new Color(1, 1, 1, .3f); GUI.Label(new Rect(arx + box + 10 * sc, by + 18 * sc, 180 * sc, box - 18 * sc), ps.armor.ToString(), num);
 
         // weapon slots, bottom centre
         for (int k = 0; k < Weapons.Count; k++)
@@ -129,15 +252,7 @@ public partial class QuakerGame
 
         if (Input.GetKey(KeyCode.Tab)) DrawScoreboard();
 
-        if (!bot && Cursor.lockState != CursorLockMode.Locked)
-        {
-            float pw = 300, ph = 170;
-            GUILayout.BeginArea(new Rect((Screen.width - pw) / 2, (Screen.height - ph) / 2, pw, ph), GUI.skin.box);
-            GUILayout.Label("PAUSED", big);
-            if (GUILayout.Button("Resume", GUILayout.Height(36))) Cursor.lockState = CursorLockMode.Locked;
-            if (GUILayout.Button(role == NetRole.Offline ? "Quit to menu" : "Leave game", GUILayout.Height(36))) QuitToMenu();
-            GUILayout.EndArea();
-        }
+        if (!bot && Cursor.lockState != CursorLockMode.Locked) DrawMenu();
     }
 
     void DrawScoreboard()

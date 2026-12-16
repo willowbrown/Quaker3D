@@ -93,6 +93,12 @@ public static class QuakerLevels
         if (pvp) maxW = 5; else for (int k = 1; k <= 5; k++) if (level >= (k - 1) * 2) maxW = k;
         for (int k = 1; k <= maxW; k++) Put(rooms[rng.Next(n)], (char)('0' + k));
 
+        // armor pickups: Leather Vest from the start, then a better armor every two levels (the newest two tiers lie around); PvP has them all
+        int maxT = 0;
+        if (!pvp) for (int k = 0; k < 6; k++) if (level >= k * 2) maxT = k;
+        if (pvp) maxT = 5;
+        for (int k = pvp ? 0 : Mathf.Max(0, maxT - 1); k <= maxT; k++) Put(rooms[rng.Next(n)], (char)('a' + k));
+
         if (!pvp)
         {
             int baseCount = IsBoss(level) ? 3 + level / 2 : 4 + level;
