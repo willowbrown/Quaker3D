@@ -152,6 +152,19 @@ public static class QuakerTextures
             }
         return FinishSoft(px, n);
     }
+    // Wood grain for stocks and grips.
+    public static Texture2D Wood(int seed, Color baseCol)
+    {
+        int n = 128; var r = new System.Random(seed); var nz = Noise(n, seed + 2); var nz2 = Noise(n, seed + 8); var px = new Color[n * n];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float ring = Mathf.Sin((x + nz[y * n + x] * 46f) * .42f) * .5f + .5f;
+                float v = .5f + ring * .32f + nz2[y * n + x] * .22f + ((float)r.NextDouble() - .5f) * .05f;
+                var c = baseCol * v; c.a = 1; px[y * n + x] = c;
+            }
+        return FinishSoft(px, n);
+    }
     // Rough rock / plaster for ceilings: blotchy with a few dark cracks.
     public static Texture2D Rough(int n, int seed, Color baseCol)
     {

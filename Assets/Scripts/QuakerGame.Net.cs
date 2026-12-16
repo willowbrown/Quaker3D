@@ -243,6 +243,7 @@ public partial class QuakerGame
         foreach (var e in enemies) { w.Write(!e.dead); W(w, e.transform.position); w.Write(e.transform.eulerAngles.y); }
         w.Write((byte)pickups.Count);
         foreach (var pk in pickups) w.Write(pk.gameObject.activeSelf);
+        w.Write((byte)drops.Count); foreach (var d in drops) w.Write((short)d.cell);
         foreach (var p in players.Values) if (p.ep != null) SendTo(p.ep);
     }
 
@@ -313,8 +314,11 @@ public partial class QuakerGame
             if (e.dead && alive) { e.dead = false; e.transform.position = pos; e.gameObject.SetActive(true); }
             else if (!e.dead && !alive) { e.dead = true; SpawnGibs(e.transform.position, e.rig.gibColor, e.boss ? 2.2f : 1f); SpawnCorpse(e.rig, e.transform.position, e.boss ? 2.2f : 1f); e.gameObject.SetActive(false); }
         }
-        int pn = r.ReadByte();
-        for (int i = 0; i < pn; i++) { bool on = r.ReadBoolean(); if (i < pickups.Count) pickups[i].gameObject.SetActive(on); }
+        int pn = r.ReadByte(); var onFlags = new bool[pn];
+        for (int i = 0; i < pn; i++) onFlags[i] = r.ReadBoolean();
+        int dn = r.ReadByte();
+        for (int k = 0; k < dn; k++) { int cell = r.ReadInt16(); if (k < drops.Count && cell >= 0 && cell < openCells.Count && cell != drops[k].cell) PlaceDrop(drops[k], cell); }
+        for (int i = 0; i < pn && i < pickups.Count; i++) pickups[i].gameObject.SetActive(onFlags[i]);
     }
 
     // ---------------------------------------------------------------- avatars of other players

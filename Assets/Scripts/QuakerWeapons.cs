@@ -47,65 +47,131 @@ public static class WeaponModels
 
     const PrimitiveType Cyl = PrimitiveType.Cylinder, Cube = PrimitiveType.Cube, Sph = PrimitiveType.Sphere;
 
-    // Models point along +Z, centred around the grip, roughly 0.8 long at most.
+    static Material[] MM;
+    static Texture2D metalT, woodT;
+    static void Mats(QuakerGame g)
+    {
+        if (MM != null && MM[0] != null) return;
+        metalT = QuakerTextures.Metal(31, Color.white, .05f); woodT = QuakerTextures.Wood(32, Color.white);
+        MM = new[]
+        {
+            g.PBR(new Color(.55f, .56f, .6f), metalT, .85f, .6f),      // 0 gunmetal
+            g.PBR(new Color(.16f, .17f, .2f), metalT, .75f, .5f),      // 1 blued steel
+            g.PBR(new Color(.85f, .55f, .3f), woodT, 0f, .35f),        // 2 wood
+            g.PBR(new Color(.32f, .42f, .22f), metalT, .45f, .4f),     // 3 olive paint
+            g.PBR(new Color(.8f, .1f, .08f), metalT, .3f, .5f),        // 4 red
+            g.PBR(new Color(.18f, .32f, .7f), metalT, .6f, .65f),      // 5 blue paint
+            g.PBR(new Color(.07f, .07f, .08f), null, 0f, .1f),         // 6 rubber
+            g.PBR(new Color(.9f, .68f, .25f), metalT, .9f, .7f),       // 7 brass
+            g.Glow(new Color(.2f, .9f, 1f)),                            // 8 cyan glow
+            g.Glow(new Color(1f, .5f, .1f)),                            // 9 orange glow
+        };
+    }
+
+    // Models point along +Z, centred around the grip. Real materials (metal, wood grain, rubber, brass) and plenty of detail.
     public static Transform Build(QuakerGame g, int w, Transform parent)
     {
+        Mats(g);
         var root = new GameObject("Weapon " + w).transform;
         root.SetParent(parent, false);
-        var steel = g.Solid(new Color(.32f, .33f, .37f)); var dark = g.Solid(new Color(.12f, .12f, .14f));
-        var wood = g.Solid(new Color(.4f, .24f, .1f)); var olive = g.Solid(new Color(.25f, .33f, .18f));
-        var red = g.Solid(new Color(.75f, .1f, .08f)); var blue = g.Solid(new Color(.15f, .25f, .5f));
-        var cyan = g.Glow(new Color(.2f, .9f, 1f)); var orange = g.Glow(new Color(1f, .5f, .1f));
+        Material gm = MM[0], bl = MM[1], wood = MM[2], olive = MM[3], red = MM[4], blue = MM[5], rub = MM[6], brass = MM[7], cyan = MM[8], orange = MM[9];
         switch (w)
         {
             case 0: // pistol
-                P(Cube, root, new Vector3(0, .02f, .15f), new Vector3(.07f, .08f, .32f), steel);
-                P(Cube, root, new Vector3(0, -.08f, .03f), new Vector3(.065f, .17f, .09f), dark, new Vector3(-12, 0, 0));
-                P(Cyl, root, new Vector3(0, .02f, .33f), new Vector3(.04f, .03f, .04f), dark, new Vector3(90, 0, 0));
-                P(Cube, root, new Vector3(0, .07f, .06f), new Vector3(.02f, .025f, .03f), dark);
+                P(Cube, root, new Vector3(0, .045f, .15f), new Vector3(.062f, .06f, .34f), gm);                          // slide
+                P(Cube, root, new Vector3(0, -.005f, .12f), new Vector3(.058f, .05f, .3f), bl);                           // frame
+                P(Cyl, root, new Vector3(0, .04f, .335f), new Vector3(.03f, .02f, .03f), bl, new Vector3(90, 0, 0));        // barrel tip
+                for (int i = 0; i < 4; i++) P(Cube, root, new Vector3(0, .047f, -.0f + i * .022f), new Vector3(.066f, .052f, .007f), bl);   // serrations
+                P(Cube, root, new Vector3(0, .085f, .3f), new Vector3(.012f, .02f, .012f), bl);                            // front sight
+                P(Cube, root, new Vector3(0, .082f, -.005f), new Vector3(.03f, .015f, .012f), bl);                         // rear sight
+                P(Cube, root, new Vector3(0, -.085f, .02f), new Vector3(.05f, .15f, .075f), rub, new Vector3(-14, 0, 0));  // grip
+                for (int s = -1; s <= 1; s += 2) P(Cube, root, new Vector3(s * .03f, -.085f, .02f), new Vector3(.012f, .14f, .07f), wood, new Vector3(-14, 0, 0));
+                P(Cube, root, new Vector3(0, -.165f, -.005f), new Vector3(.056f, .015f, .085f), bl, new Vector3(-14, 0, 0)); // magazine base
+                P(Cube, root, new Vector3(0, -.045f, .09f), new Vector3(.012f, .012f, .085f), gm);                         // trigger guard
+                P(Cube, root, new Vector3(0, -.03f, .13f), new Vector3(.012f, .03f, .012f), gm);
+                P(Cube, root, new Vector3(0, -.04f, .075f), new Vector3(.01f, .03f, .012f), bl);                           // trigger
+                P(Cube, root, new Vector3(0, .07f, -.02f), new Vector3(.012f, .025f, .02f), gm);                           // hammer
                 break;
-            case 1: // shotgun: double barrel, wood stock and pump
-                for (int s = -1; s <= 1; s += 2) P(Cyl, root, new Vector3(s * .032f, .02f, .38f), new Vector3(.055f, .36f, .055f), steel, new Vector3(90, 0, 0));
-                P(Cube, root, new Vector3(0, -.01f, .05f), new Vector3(.1f, .1f, .24f), dark);
-                P(Cube, root, new Vector3(0, -.07f, -.18f), new Vector3(.08f, .13f, .3f), wood, new Vector3(-10, 0, 0));
-                P(Cube, root, new Vector3(0, -.04f, .36f), new Vector3(.11f, .06f, .2f), wood);
+            case 1: // shotgun: double barrel, wood stock and forend
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    P(Cyl, root, new Vector3(s * .033f, .025f, .4f), new Vector3(.052f, .34f, .052f), gm, new Vector3(90, 0, 0));
+                    P(Cyl, root, new Vector3(s * .033f, .025f, .735f), new Vector3(.058f, .01f, .058f), bl, new Vector3(90, 0, 0));
+                }
+                P(Cube, root, new Vector3(0, .062f, .4f), new Vector3(.02f, .01f, .68f), gm);                             // rib
+                P(Sph, root, new Vector3(0, .07f, .72f), Vector3.one * .016f, brass);                                      // bead sight
+                P(Cube, root, new Vector3(0, -.005f, .04f), new Vector3(.105f, .11f, .22f), bl);                           // receiver
+                P(Cyl, root, new Vector3(0, -.03f, .12f), new Vector3(.02f, .06f, .02f), brass, new Vector3(0, 0, 90));     // hinge pin
+                P(Cube, root, new Vector3(0, -.035f, .3f), new Vector3(.095f, .055f, .22f), wood);                         // forend
+                P(Cube, root, new Vector3(0, -.04f, -.14f), new Vector3(.075f, .11f, .26f), wood, new Vector3(-8, 0, 0));    // stock
+                P(Cube, root, new Vector3(0, -.075f, -.33f), new Vector3(.07f, .15f, .12f), wood, new Vector3(-14, 0, 0));
+                P(Cube, root, new Vector3(0, -.085f, -.395f), new Vector3(.075f, .17f, .02f), rub, new Vector3(-14, 0, 0));  // butt plate
+                P(Cube, root, new Vector3(0, -.085f, .05f), new Vector3(.012f, .012f, .11f), gm);                          // trigger guard
+                P(Cube, root, new Vector3(0, -.065f, .1f), new Vector3(.012f, .04f, .012f), gm);
+                P(Cube, root, new Vector3(0, -.07f, .04f), new Vector3(.01f, .035f, .012f), bl);
                 break;
             case 2: // machine gun
-                P(Cube, root, new Vector3(0, .01f, .18f), new Vector3(.09f, .12f, .5f), dark);
-                P(Cyl, root, new Vector3(0, .02f, .6f), new Vector3(.045f, .2f, .045f), steel, new Vector3(90, 0, 0));
-                P(Cube, root, new Vector3(0, -.15f, .16f), new Vector3(.06f, .22f, .09f), steel, new Vector3(10, 0, 0));
-                P(Cube, root, new Vector3(0, -.09f, -.04f), new Vector3(.06f, .15f, .08f), dark, new Vector3(-10, 0, 0));
-                P(Cube, root, new Vector3(0, .09f, .22f), new Vector3(.03f, .04f, .22f), steel);
-                P(Cube, root, new Vector3(0, -.01f, -.2f), new Vector3(.07f, .09f, .22f), wood);
+                P(Cube, root, new Vector3(0, .01f, .18f), new Vector3(.09f, .12f, .5f), bl);                               // receiver
+                for (int s = -1; s <= 1; s += 2) P(Cube, root, new Vector3(s * .047f, .01f, .2f), new Vector3(.006f, .09f, .34f), gm);
+                P(Cyl, root, new Vector3(0, .03f, .62f), new Vector3(.03f, .2f, .03f), gm, new Vector3(90, 0, 0));         // barrel
+                P(Cyl, root, new Vector3(0, .03f, .5f), new Vector3(.05f, .14f, .05f), bl, new Vector3(90, 0, 0));          // cooling shroud
+                for (int i = 0; i < 5; i++) P(Cube, root, new Vector3(0, .077f, .38f + i * .05f), new Vector3(.03f, .008f, .02f), rub);   // vents
+                P(Cyl, root, new Vector3(0, .03f, .82f), new Vector3(.042f, .025f, .042f), bl, new Vector3(90, 0, 0));      // muzzle brake
+                P(Cube, root, new Vector3(0, -.15f, .2f), new Vector3(.05f, .1f, .09f), gm, new Vector3(8, 0, 0));          // curved magazine
+                P(Cube, root, new Vector3(0, -.23f, .215f), new Vector3(.05f, .08f, .09f), gm, new Vector3(18, 0, 0));
+                P(Cube, root, new Vector3(0, -.3f, .245f), new Vector3(.05f, .06f, .09f), gm, new Vector3(28, 0, 0));
+                P(Cube, root, new Vector3(0, -.1f, -.02f), new Vector3(.055f, .16f, .08f), wood, new Vector3(-12, 0, 0));    // pistol grip
+                P(Cube, root, new Vector3(0, -.065f, .08f), new Vector3(.01f, .012f, .12f), gm);                           // trigger guard
+                P(Cube, root, new Vector3(0, -.01f, -.2f), new Vector3(.07f, .1f, .22f), wood);                            // stock
+                P(Cube, root, new Vector3(0, -.01f, -.32f), new Vector3(.075f, .13f, .025f), rub);
+                P(Cube, root, new Vector3(0, .085f, .2f), new Vector3(.03f, .03f, .3f), gm);                               // top rail
+                P(Cube, root, new Vector3(0, .1f, .08f), new Vector3(.04f, .03f, .015f), bl);                              // rear sight
+                P(Cube, root, new Vector3(0, .09f, .6f), new Vector3(.012f, .04f, .012f), bl);                             // front sight
+                P(Cyl, root, new Vector3(.055f, .035f, .15f), new Vector3(.012f, .03f, .012f), brass, new Vector3(0, 0, 90));  // bolt handle
                 break;
             case 3: // rocket launcher
-                P(Cyl, root, new Vector3(0, .03f, .3f), new Vector3(.2f, .45f, .2f), olive, new Vector3(90, 0, 0));
-                P(Cyl, root, new Vector3(0, .03f, .78f), new Vector3(.24f, .03f, .24f), dark, new Vector3(90, 0, 0));
-                Cone(root, new Vector3(0, .03f, .66f), new Vector3(90, 0, 0), .09f, .22f, red);
-                P(Cube, root, new Vector3(0, -.12f, .08f), new Vector3(.07f, .2f, .09f), dark, new Vector3(-8, 0, 0));
-                P(Cube, root, new Vector3(0, .17f, .2f), new Vector3(.03f, .06f, .12f), steel);
+                P(Cyl, root, new Vector3(0, .03f, .3f), new Vector3(.2f, .45f, .2f), olive, new Vector3(90, 0, 0));        // tube
+                foreach (float z in new[] { -.1f, .2f, .5f, .72f }) P(Cyl, root, new Vector3(0, .03f, z), new Vector3(.215f, .012f, .215f), bl, new Vector3(90, 0, 0));   // bands
+                P(Cyl, root, new Vector3(0, .03f, .78f), new Vector3(.24f, .03f, .24f), bl, new Vector3(90, 0, 0));         // muzzle ring
+                Cone(root, new Vector3(0, .03f, .66f), new Vector3(90, 0, 0), .09f, .22f, red);                            // warhead
+                P(Cyl, root, new Vector3(0, .03f, -.15f), new Vector3(.17f, .025f, .17f), bl, new Vector3(90, 0, 0));       // rear ring
+                P(Cube, root, new Vector3(0, -.14f, .08f), new Vector3(.06f, .19f, .09f), wood, new Vector3(-8, 0, 0));      // grip
+                P(Cube, root, new Vector3(0, -.14f, .4f), new Vector3(.05f, .14f, .07f), wood);                            // front handle
+                P(Cube, root, new Vector3(0, -.07f, .1f), new Vector3(.07f, .05f, .18f), bl);                              // trigger housing
+                P(Cube, root, new Vector3(0, .17f, .2f), new Vector3(.03f, .06f, .14f), gm);                               // sight
+                P(Cube, root, new Vector3(0, .2f, .34f), new Vector3(.01f, .05f, .01f), bl);
+                P(Cube, root, new Vector3(0, -.1f, -.12f), new Vector3(.1f, .1f, .06f), rub);                              // shoulder pad
                 break;
             case 4: // plasma rifle
                 P(Cube, root, new Vector3(0, 0, .18f), new Vector3(.11f, .12f, .5f), blue);
-                for (int i = 0; i < 4; i++) P(Cyl, root, new Vector3(0, .075f, .02f + i * .12f), new Vector3(.06f, .035f, .06f), cyan);
-                for (int s = -1; s <= 1; s += 2) P(Cube, root, new Vector3(s * .065f, 0, .3f), new Vector3(.025f, .09f, .3f), steel);
-                P(Sph, root, new Vector3(0, 0, .5f), new Vector3(.1f, .1f, .1f), cyan);
-                P(Cyl, root, new Vector3(0, 0, .44f), new Vector3(.09f, .05f, .09f), dark, new Vector3(90, 0, 0));
-                P(Cube, root, new Vector3(0, -.11f, .04f), new Vector3(.07f, .17f, .09f), dark, new Vector3(-10, 0, 0));
+                P(Cube, root, new Vector3(0, -.055f, .2f), new Vector3(.09f, .03f, .46f), bl);
+                for (int s = -1; s <= 1; s += 2) P(Cube, root, new Vector3(s * .065f, 0, .3f), new Vector3(.022f, .09f, .3f), gm);
+                for (int i = 0; i < 4; i++) { P(Cyl, root, new Vector3(0, .075f, .02f + i * .12f), new Vector3(.06f, .035f, .06f), cyan); P(Cyl, root, new Vector3(0, .062f, .02f + i * .12f), new Vector3(.07f, .015f, .07f), bl); }
+                for (int s = -1; s <= 1; s += 2) for (int i = 0; i < 4; i++) P(Cube, root, new Vector3(s * .07f, .035f, -.04f + i * .05f), new Vector3(.008f, .1f, .03f), gm);   // heat fins
+                P(Cyl, root, new Vector3(0, 0, .44f), new Vector3(.09f, .05f, .09f), bl, new Vector3(90, 0, 0));           // emitter
+                P(Cyl, root, new Vector3(0, 0, .49f), new Vector3(.075f, .012f, .075f), cyan, new Vector3(90, 0, 0));
+                P(Sph, root, new Vector3(0, 0, .5f), Vector3.one * .09f, cyan);
+                P(Cube, root, new Vector3(0, -.11f, .04f), new Vector3(.07f, .17f, .09f), rub, new Vector3(-10, 0, 0));    // grip
+                P(Cube, root, new Vector3(0, 0, -.1f), new Vector3(.08f, .1f, .18f), gm);                                  // stock
                 break;
             default: // railgun: twin rails with glowing coils
-                for (int s = -1; s <= 1; s += 2) P(Cube, root, new Vector3(s * .045f, 0, .42f), new Vector3(.035f, .05f, .9f), steel);
-                P(Cube, root, new Vector3(0, -.01f, .0f), new Vector3(.12f, .14f, .34f), dark);
+                for (int s = -1; s <= 1; s += 2) P(Cube, root, new Vector3(s * .045f, 0, .42f), new Vector3(.035f, .05f, .9f), gm);
+                P(Cube, root, new Vector3(0, -.01f, 0f), new Vector3(.12f, .14f, .34f), bl);
                 for (int i = 0; i < 6; i++) P(Cyl, root, new Vector3(0, 0, .2f + i * .12f), new Vector3(.13f, .012f, .13f), cyan, new Vector3(90, 0, 0));
                 P(Cyl, root, new Vector3(0, 0, .42f), new Vector3(.018f, .42f, .018f), cyan, new Vector3(90, 0, 0));
-                P(Cube, root, new Vector3(0, -.11f, -.03f), new Vector3(.07f, .16f, .09f), dark, new Vector3(-10, 0, 0));
-                P(Sph, root, new Vector3(0, .02f, -.17f), new Vector3(.1f, .1f, .1f), orange);
+                for (int s = -1; s <= 1; s += 2) P(Cyl, root, new Vector3(s * .06f, .1f, .02f), new Vector3(.03f, .07f, .03f), orange);        // capacitors
+                P(Cube, root, new Vector3(0, -.11f, -.03f), new Vector3(.07f, .16f, .09f), rub, new Vector3(-10, 0, 0));    // grip
+                P(Cube, root, new Vector3(0, 0, -.28f), new Vector3(.06f, .08f, .2f), gm);                                  // stock
+                P(Cyl, root, new Vector3(0, .105f, .22f), new Vector3(.03f, .16f, .03f), bl, new Vector3(90, 0, 0));        // scope
+                P(Sph, root, new Vector3(0, .105f, .385f), Vector3.one * .036f, cyan);
+                P(Cube, root, new Vector3(0, .075f, .14f), new Vector3(.03f, .03f, .02f), bl);
+                P(Cube, root, new Vector3(0, .075f, .3f), new Vector3(.03f, .03f, .02f), bl);
+                P(Sph, root, new Vector3(0, .02f, -.17f), Vector3.one * .1f, orange);
                 break;
         }
         return root;
     }
 }
-
 // The weapon you hold: bobs while you walk, kicks back when you fire.
 public class GunView : MonoBehaviour
 {

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 // Leaves a broken, bloody husk behind when an enemy dies: a copy of the creature's own body, toppled over,
@@ -11,6 +11,8 @@ public partial class QuakerGame
     public void SpawnCorpse(CreatureRig rig, Vector3 pos, float mult = 1f)
     {
         if (rig == null || rig.model == null || levelRoot == null) return;
+        float floorY = 0f;
+        { var hits = Physics.RaycastAll(pos, Vector3.down, 6f, ~0, QueryTriggerInteraction.Ignore); float bestD = 99f; foreach (var h in hits) { if (h.collider.GetComponentInParent<Enemy>() != null || h.collider.GetComponentInParent<PlayerAvatar>() != null) continue; if (h.distance < bestD) { bestD = h.distance; floorY = h.point.y; } } }
         var root = new GameObject("Corpse"); root.transform.SetParent(levelRoot.transform); root.transform.position = pos;
         var src = rig.model;
         var clone = Instantiate(src.gameObject, src.position, src.rotation);
@@ -46,7 +48,7 @@ public partial class QuakerGame
                 var t = r.transform; t.SetParent(root.transform, true);
                 t.position = pos + new Vector3(Random.Range(-1.5f, 1.5f), 0, Random.Range(-1.5f, 1.5f)) * Mathf.Sqrt(mult);
                 t.rotation = Random.rotation;
-                t.position += Vector3.up * (.03f - r.bounds.min.y);
+                t.position += Vector3.up * (floorY + .03f - r.bounds.min.y);
             }
         }
 
@@ -54,8 +56,8 @@ public partial class QuakerGame
         var all = root.GetComponentsInChildren<Renderer>();
         if (all.Length == 0) { Destroy(root); return; }
         Bounds bb = all[0].bounds; foreach (var r in all) bb.Encapsulate(r.bounds);
-        root.transform.position += Vector3.up * (.03f - bb.min.y);
-        bb.center += Vector3.up * (.03f - bb.min.y);
+        root.transform.position += Vector3.up * (floorY + .03f - bb.min.y);
+        bb.center += Vector3.up * (floorY + .03f - bb.min.y);
 
         // gore: blood soaking the body, bone shards, entrails
         var bloodM = Solid(new Color(.42f, .02f, .02f)); var boneM = Solid(new Color(.85f, .82f, .7f)); var gutM = Solid(new Color(.65f, .16f, .22f));
@@ -65,7 +67,7 @@ public partial class QuakerGame
             var s = GameObject.CreatePrimitive(PrimitiveType.Sphere); Destroy(s.GetComponent<Collider>());
             s.transform.SetParent(root.transform, true);
             s.transform.position = bb.center + new Vector3(Random.Range(-ex.x, ex.x), Random.Range(-ex.y, ex.y) * .6f, Random.Range(-ex.z, ex.z)) * .8f;
-            s.transform.position = new Vector3(s.transform.position.x, Mathf.Max(.08f, s.transform.position.y), s.transform.position.z);
+            s.transform.position = new Vector3(s.transform.position.x, Mathf.Max(floorY + .08f, s.transform.position.y), s.transform.position.z);
             s.transform.localScale = new Vector3(Random.Range(.35f, .7f), .16f, Random.Range(.35f, .7f)) * Mathf.Sqrt(mult);
             s.GetComponent<Renderer>().sharedMaterial = bloodM;
         }
@@ -74,7 +76,7 @@ public partial class QuakerGame
             var b = GameObject.CreatePrimitive(PrimitiveType.Cylinder); Destroy(b.GetComponent<Collider>());
             b.transform.SetParent(root.transform, true);
             b.transform.position = bb.center + new Vector3(Random.Range(-ex.x, ex.x), Random.Range(-ex.y, ex.y) * .5f, Random.Range(-ex.z, ex.z)) * .9f;
-            b.transform.position = new Vector3(b.transform.position.x, Mathf.Max(.1f, b.transform.position.y), b.transform.position.z);
+            b.transform.position = new Vector3(b.transform.position.x, Mathf.Max(floorY + .1f, b.transform.position.y), b.transform.position.z);
             b.transform.rotation = Random.rotation; b.transform.localScale = new Vector3(.07f, Random.Range(.18f, .4f), .07f) * Mathf.Sqrt(mult);
             b.GetComponent<Renderer>().sharedMaterial = boneM;
         }
@@ -82,11 +84,11 @@ public partial class QuakerGame
         {
             var g = GameObject.CreatePrimitive(i % 2 == 0 ? PrimitiveType.Capsule : PrimitiveType.Sphere); Destroy(g.GetComponent<Collider>());
             g.transform.SetParent(root.transform, true);
-            g.transform.position = new Vector3(pos.x, 0, pos.z) + new Vector3(Random.Range(-1.1f, 1.1f), .1f, Random.Range(-1.1f, 1.1f)) * Mathf.Sqrt(mult);
+            g.transform.position = new Vector3(pos.x, floorY, pos.z) + new Vector3(Random.Range(-1.1f, 1.1f), .1f, Random.Range(-1.1f, 1.1f)) * Mathf.Sqrt(mult);
             g.transform.rotation = Random.rotation; g.transform.localScale = new Vector3(.14f, Random.Range(.15f, .35f), .14f) * Mathf.Sqrt(mult);
             g.GetComponent<Renderer>().sharedMaterial = gutM;
         }
-        BloodPool(new Vector3(bb.center.x, 0, bb.center.z), mult * 1.4f);
+        BloodPool(new Vector3(bb.center.x, floorY, bb.center.z), mult * 1.4f);
 
         corpses.Enqueue(root);
         while (corpses.Count > 28) { var old = corpses.Dequeue(); if (old) Destroy(old); }

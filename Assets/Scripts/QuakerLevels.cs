@@ -33,7 +33,16 @@ public static class QuakerLevels
     public static int DmgMax(int l) => 10 + l + l / 2;
     public static int BossHp(int l) => 300 + l * 50;
 
-    public static string[] Generate(int level, bool pvp, Difficulty diff)
+    // One map = a ground floor plus (when a staircase fits) an upper floor reached by stairs.
+    // Lower map chars: # wall, . floor, = stairs (floor, no items), P/S spawns, E enemy, B boss, H health, A ammo, 1-5 weapons, a-f armor.
+    // Upper map chars: the same, plus w = stairwell (open, no floor: the stairs rise through it).
+    public class Link { public int x, z, dx, dz, len; public bool ramp; }       // x,z = first cell of the climb; len = cells it covers
+    public class LevelData
+    {
+        public string[] lower, upper; public bool stairs;
+        public List<Link> links = new List<Link>();
+    }
+    public static LevelData Generate(int level, bool pvp, Difficulty diff)
     {
         var rng = new System.Random(level * 7919 + 13);
         int s = 21 + 2 * ((level * 9) / 11);                // 21 .. 39 cells, always odd
@@ -72,6 +81,34 @@ public static class QuakerLevels
         for (int i = 1; i < n; i++) Corridor(C(rooms[i - 1]), C(rooms[i]));
         for (int i = 0; i < n / 3; i++) Corridor(C(rooms[rng.Next(n)]), C(rooms[rng.Next(n)]));   // loops
 
+        // ---- connectors: a staircase (2 cells) and a ramp (3 cells, gentler). Each is a straight run with an approach cell before it and a landing room beyond.
+        int[] DX = { 1, -1, 0, 0 }, DY = { 0, 0, 1, -1 };
+        var links = new List<Link>(); var used = new HashSet<Vector2Int>();
+        for (int li = 0; li < 2; li++)
+        {
+            int len = li == 0 ? 3 : 5;
+            var cands = new List<Vector3Int>();
+            for (int x = 2; x < s - 2; x++)
+                for (int y = 2; y < s - 2; y++)
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int dx = DX[k], dy = DY[k], px = -dy, py = dx;
+                        int ex = x + (len + 2) * dx, ey = y + (len + 2) * dy;
+                        if (ex - px < 1 || ex + px < 1 || ex - px > s - 2 || ex + px > s - 2 || ey - py < 1 || ey + py < 1 || ey - py > s - 2 || ey + py > s - 2 || ex < 1 || ey < 1 || ex > s - 2 || ey > s - 2) continue;
+                        if (g[x - dx, y - dy] != '.') continue;
+                        bool ok = true;
+                        for (int i = 0; i < len && ok; i++) { int cx = x + i * dx, cy = y + i * dy; if (g[cx, cy] != '.' || rooms[0].Contains(new Vector2Int(cx, cy))) ok = false; }
+                        if (!ok) continue;
+                        for (int i = -1; i <= len + 2 && ok; i++) for (int l = -1; l <= 1; l++) if (used.Contains(new Vector2Int(x + i * dx + l * px, y + i * dy + l * py))) ok = false;
+                        if (ok) cands.Add(new Vector3Int(x, y, k));
+                    }
+            if (cands.Count == 0) continue;
+            var c = cands[rng.Next(cands.Count)]; int ddx = DX[c.z], ddy = DY[c.z];
+            links.Add(new Link { x = c.x, z = c.y, dx = ddx, dz = ddy, len = len, ramp = li == 1 });
+            for (int i = 0; i < len; i++) g[c.x + i * ddx, c.y + i * ddy] = '=';
+            for (int i = -1; i <= len + 2; i++) for (int l = -1; l <= 1; l++) used.Add(new Vector2Int(c.x + i * ddx - l * ddy, c.y + i * ddy + l * ddx));
+        }
+        bool hasStairs = links.Count > 0;
         void Put(RectInt r, char c)
         {
             for (int k = 0; k < 30; k++)
@@ -87,26 +124,123 @@ public static class QuakerLevels
 
         int items = Mathf.Max(1, 2 + level / 3 + (pvp ? 2 : PickupBonus(diff)));
         for (int i = 0; i < items; i++) { Put(rooms[rng.Next(n)], 'H'); Put(rooms[rng.Next(n)], 'A'); }
+        for (int i = 0; i < items / 2 + 2; i++) Put(rooms[rng.Next(n)], 'H');                // extra health boxes
 
-        // weapon pickups: the shotgun is there from level 1, then a new weapon every two levels; PvP maps have them all
+        // weapon pickups: the shotgun is there from level 1, then a new weapon every two levels; PvP maps have them all.
+        // The newest weapon and armor are kept for the upper floor when there is one.
         int maxW = 0;
         if (pvp) maxW = 5; else for (int k = 1; k <= 5; k++) if (level >= (k - 1) * 2) maxW = k;
-        for (int k = 1; k <= maxW; k++) Put(rooms[rng.Next(n)], (char)('0' + k));
+        int upW = 0, upA = -1;
+        for (int k = 1; k <= maxW; k++)
+        {
+            if (hasStairs && k == maxW && (pvp || maxW >= 2)) { upW = k; continue; }
+            Put(rooms[rng.Next(n)], (char)('0' + k));
+        }
 
-        // armor pickups: Leather Vest from the start, then a better armor every two levels (the newest two tiers lie around); PvP has them all
         int maxT = 0;
         if (!pvp) for (int k = 0; k < 6; k++) if (level >= k * 2) maxT = k;
         if (pvp) maxT = 5;
-        for (int k = pvp ? 0 : Mathf.Max(0, maxT - 1); k <= maxT; k++) Put(rooms[rng.Next(n)], (char)('a' + k));
+        for (int k = pvp ? 0 : Mathf.Max(0, maxT - 1); k <= maxT; k++)
+        {
+            if (hasStairs && k == maxT && maxT >= 1) { upA = k; continue; }
+            Put(rooms[rng.Next(n)], (char)('a' + k));
+        }
 
+        int upEnemies = 0;
         if (!pvp)
         {
             int baseCount = IsBoss(level) ? 3 + level / 2 : 4 + level;
             int ne = Mathf.Max(2, Mathf.RoundToInt(baseCount * CountMul(diff)));
             for (int k = 0; k < ne; k++) Put(rooms[1 + k % (n - 1)], 'E');
             if (IsBoss(level)) Put(rooms[n - 1], 'B');
+            if (hasStairs) upEnemies = Mathf.Max(2, Mathf.RoundToInt((2 + level / 2) * CountMul(diff)));
         }
 
+        var data = new LevelData();
+        data.lower = ToRows(g, s);
+        if (!hasStairs) return data;
+        data.stairs = true; data.links = links;
+
+        // ---- upper floor: built around the landings so each stairwell has solid walls beside and behind it
+        var r2 = new System.Random(level * 104729 + 31);
+        var U = new char[s, s];
+        for (int x = 0; x < s; x++) for (int y = 0; y < s; y++) U[x, y] = '#';
+        var forbid = new HashSet<Vector2Int>(); var rooms2 = new List<RectInt>(); var landings = new List<Vector2Int>(); var wells = new List<Vector2Int>();
+        foreach (var L in links)
+        {
+            int ddx = L.dx, ddy = L.dz, ppx = -ddy, ppy = ddx;
+            forbid.Add(new Vector2Int(L.x - ddx, L.z - ddy));
+            for (int i = 0; i < L.len; i++)
+            {
+                int cx = L.x + i * ddx, cy = L.z + i * ddy;
+                forbid.Add(new Vector2Int(cx, cy)); forbid.Add(new Vector2Int(cx + ppx, cy + ppy)); forbid.Add(new Vector2Int(cx - ppx, cy - ppy));
+                wells.Add(new Vector2Int(cx, cy));
+            }
+            int lx = L.x + L.len * ddx, ly = L.z + L.len * ddy; landings.Add(new Vector2Int(lx, ly));
+            int ex = lx + 2 * ddx, ey = ly + 2 * ddy;
+            int xa = Mathf.Min(lx - ppx, ex + ppx), xb = Mathf.Max(lx - ppx, ex + ppx), ya = Mathf.Min(ly - ppy, ey + ppy), yb = Mathf.Max(ly - ppy, ey + ppy);
+            rooms2.Add(new RectInt(xa, ya, xb - xa + 1, yb - ya + 1));
+        }
+        int firstExtra = rooms2.Count;
+        int want = pvp ? 5 : 3 + level / 3;
+        for (int t = 0; t < 400 && rooms2.Count < want + firstExtra; t++)
+        {
+            int w = r2.Next(3, 7), h = r2.Next(3, 7);
+            int x = r2.Next(1, s - w - 1), y = r2.Next(1, s - h - 1);
+            var r = new RectInt(x, y, w, h);
+            bool bad = false;
+            foreach (var o in rooms2)
+                if (r.xMin - 1 < o.xMax && r.xMax + 1 > o.xMin && r.yMin - 1 < o.yMax && r.yMax + 1 > o.yMin) { bad = true; break; }
+            if (!bad) foreach (var f in forbid) if (r.Contains(f)) { bad = true; break; }
+            if (!bad) rooms2.Add(r);
+        }
+        foreach (var r in rooms2)
+            for (int x = r.xMin; x < r.xMax; x++) for (int y = r.yMin; y < r.yMax; y++) U[x, y] = '.';
+        Vector2Int C2(RectInt r) => new Vector2Int(r.x + r.width / 2, r.y + r.height / 2);
+        void H2(int x0, int x1, int y) { for (int x = Mathf.Min(x0, x1); x <= Mathf.Max(x0, x1); x++) U[x, y] = '.'; }
+        void V2(int y0, int y1, int x) { for (int y = Mathf.Min(y0, y1); y <= Mathf.Max(y0, y1); y++) U[x, y] = '.'; }
+        void Cor2(Vector2Int a, Vector2Int b) { if (r2.Next(2) == 0) { H2(a.x, b.x, a.y); V2(a.y, b.y, b.x); } else { V2(a.y, b.y, a.x); H2(a.x, b.x, b.y); } }
+        for (int i = 1; i < rooms2.Count; i++) Cor2(C2(rooms2[i - 1]), C2(rooms2[i]));
+        for (int i = 0; i < rooms2.Count / 3; i++) Cor2(C2(rooms2[r2.Next(rooms2.Count)]), C2(rooms2[r2.Next(rooms2.Count)]));
+        foreach (var f in forbid) U[f.x, f.y] = '#';                                   // solid walls round the stairwells
+        // keep only what can be reached from the landings
+        var seen = new bool[s, s]; var q = new Queue<Vector2Int>();
+        foreach (var l in landings) { if (U[l.x, l.y] == '#') U[l.x, l.y] = '.'; seen[l.x, l.y] = true; q.Enqueue(l); }
+        while (q.Count > 0)
+        {
+            var c = q.Dequeue();
+            for (int k = 0; k < 4; k++)
+            {
+                int nx = c.x + DX[k], ny = c.y + DY[k];
+                if (nx < 0 || ny < 0 || nx >= s || ny >= s || seen[nx, ny] || U[nx, ny] == '#') continue;
+                seen[nx, ny] = true; q.Enqueue(new Vector2Int(nx, ny));
+            }
+        }
+        for (int x = 0; x < s; x++) for (int y = 0; y < s; y++) if (!seen[x, y]) U[x, y] = '#';
+        foreach (var wv in wells) U[wv.x, wv.y] = 'w';
+
+        void Put2(int ri, char c)
+        {
+            var r = rooms2[Mathf.Clamp(ri, 0, rooms2.Count - 1)];
+            for (int k = 0; k < 40; k++)
+            {
+                int x = r2.Next(r.xMin, r.xMax), y = r2.Next(r.yMin, r.yMax);
+                if (U[x, y] == '.') { U[x, y] = c; return; }
+            }
+        }
+        int nr = rooms2.Count;
+        if (upW > 0) Put2(1 + r2.Next(Mathf.Max(1, nr - 1)), (char)('0' + upW));
+        if (upA >= 0) Put2(1 + r2.Next(Mathf.Max(1, nr - 1)), (char)('a' + upA));
+        int upItems = Mathf.Max(1, items / 2 + 1);
+        for (int i = 0; i < upItems; i++) { Put2(1 + r2.Next(Mathf.Max(1, nr - 1)), 'H'); Put2(r2.Next(nr), 'A'); }
+        for (int k = 0; k < upEnemies; k++) Put2(nr > 1 ? 1 + k % (nr - 1) : 0, 'E');
+        if (pvp) for (int k = 0; k < 3; k++) Put2(r2.Next(nr), 'S');
+        data.upper = ToRows(U, s);
+        return data;
+    }
+
+    static string[] ToRows(char[,] g, int s)
+    {
         var rows = new string[s];
         for (int y = 0; y < s; y++)
         {

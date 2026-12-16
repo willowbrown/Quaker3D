@@ -16,7 +16,7 @@ public class Enemy : MonoBehaviour
 {
     public QuakerGame game; public CreatureRig rig; public Vector3 home;
     public int hp = 60; public bool dead, boss;
-    public float speed = 3.5f, radius = 0.5f, reach = 2.2f;
+    public float speed = 3.5f, radius = 0.5f, reach = 2.2f, yOff = 1.1f;
     public int dmgMin = 8, dmgMax = 14;
     public Vector3 netPos; public float netYaw;
     float nextAttack, flash;
@@ -36,18 +36,29 @@ public class Enemy : MonoBehaviour
         foreach (var p in game.players.Values)
         {
             if (!p.alive) continue;
-            float d2 = (p.pos - transform.position).sqrMagnitude;
+            float d2 = (p.pos - transform.position).sqrMagnitude + (Mathf.Abs(p.pos.y - transform.position.y) > 2.8f ? 2500f : 0f);   // prefer players on this floor
             if (d2 < best) { best = d2; tgt = p; }
         }
-        if (tgt == null) return;
+        if (tgt == null) { SnapToFloor(); return; }
 
-        Vector3 to = tgt.pos - transform.position; to.y = 0;
+        bool sameFloor = Mathf.Abs(tgt.pos.y - transform.position.y) < 2.8f;
+        Vector3 goal = tgt.pos;
+        if (!sameFloor)
+        {
+            if (!game.StairsOn) { SnapToFloor(); return; }
+            goal = game.StairGoal(transform.position, tgt.pos);
+        }
+        Vector3 to = goal - transform.position; to.y = 0;
         float d = to.magnitude;
-        bool see = d < 6 || !Physics.Linecast(transform.position, tgt.pos, out var h, ~0, QueryTriggerInteraction.Ignore)
+        bool see;
+        if (sameFloor)
+            see = d < 6 || !Physics.Linecast(transform.position, tgt.pos, out var h, ~0, QueryTriggerInteraction.Ignore)
                          || h.collider.GetComponentInParent<PlayerAvatar>() != null;
-        if (!see || d > 40 || d < 0.01f) return;
+        else
+            see = !Physics.Linecast(transform.position, new Vector3(goal.x, transform.position.y, goal.z), ~0, QueryTriggerInteraction.Ignore);
+        if (!see || d > 40 || d < 0.01f) { SnapToFloor(); return; }
         transform.rotation = Quaternion.LookRotation(to.normalized);
-        if (d > reach)
+        if (!sameFloor || d > reach)
         {
             Vector3 step = to.normalized * speed * Time.deltaTime;
             if (!Physics.SphereCast(transform.position, radius, to.normalized, out _, step.magnitude + .1f, ~0, QueryTriggerInteraction.Ignore))
@@ -58,8 +69,17 @@ public class Enemy : MonoBehaviour
             nextAttack = Time.time + (boss ? 1.2f : 0.9f);
             game.ApplyDamage(tgt.id, Random.Range(dmgMin, dmgMax + 1), -1);
         }
+        SnapToFloor();
     }
 
+    // follow the floor: up and down the stairs, otherwise stay on the floor you are on
+    void SnapToFloor()
+    {
+        var pos = transform.position;
+        float gy = game.GroundY(pos, pos.y - yOff);
+        pos.y = Mathf.MoveTowards(pos.y, gy + yOff, 10f * Time.deltaTime);
+        transform.position = pos;
+    }
     public void Damage(int dmg, int killer)
     {
         if (dead) return;
@@ -70,8 +90,17 @@ public class Enemy : MonoBehaviour
 
 public class Pickup : MonoBehaviour
 {
-    public bool isHealth; public float respawnAt; public int weapon = -1, armorTier = -1;
-    void Update() { transform.Rotate(0, 90 * Time.deltaTime, 0); }
+    public bool isHealth; public float respawnAt; public int weapon = -1, armorTier = -1; public GameObject ring; float y0 = float.NaN;
+    public bool isDrop; public int cell = -1; public float spawnedAt;
+    public void Rebase() { y0 = float.NaN; }
+    void Update()
+    {
+        if (float.IsNaN(y0)) y0 = transform.position.y;
+        transform.Rotate(0, 90 * Time.deltaTime, 0);
+        var p = transform.position; p.y = y0 + Mathf.Sin(Time.time * 2f + y0 * 3f) * .08f; transform.position = p;
+    }
+    void OnEnable() { if (ring) ring.SetActive(true); }
+    void OnDisable() { if (ring) ring.SetActive(false); }
 }
 
 

@@ -4,7 +4,7 @@ using UnityEngine;
 // that gets more battered as health drops.
 public partial class QuakerGame
 {
-    Texture2D[] ammoIcons, faces, armorIcons;
+    Texture2D[] ammoIcons, faces, armorIcons; Texture2D snakeHud; static Texture2D snakeBox;
 
     const int IconN = 64;
     static void Box(Color[] px, int x0, int y0, int x1, int y1, Color c)
@@ -94,6 +94,33 @@ public partial class QuakerGame
         return Finish(px);
     }
 
+    // The classic medical symbol: a snake coiled round a staff, inside a ring. square = opaque background (for the box decals).
+    static Texture2D MakeSnakeIcon(Color bg, Color ring, Color snake, Color staff, bool square)
+    {
+        var px = Blank();
+        if (square) for (int i = 0; i < px.Length; i++) px[i] = bg;
+        for (int y = 0; y < IconN; y++)
+            for (int x = 0; x < IconN; x++)
+            {
+                float d = Mathf.Sqrt((x - 31.5f) * (x - 31.5f) + (y - 31.5f) * (y - 31.5f));
+                if (d >= 27f && d <= 30.5f) px[y * IconN + x] = ring;
+            }
+        Box(px, 30, 6, 33, 55, staff); Disc(px, 31.5f, 56, 3.4f, staff);                           // staff and knob
+        Color dark = snake * .45f; dark.a = 1;
+        for (int pass = 0; pass < 2; pass++)                                                       // outline first, then the body
+            for (float t = 0; t <= 1f; t += .004f)
+            {
+                float y = 11 + 38 * t, x = 31.5f + 12.5f * Mathf.Sin(t * Mathf.PI * 3f + .5f) * (1f - .2f * t);
+                float r = 1.7f + 2.1f * t + (pass == 0 ? 1.1f : 0);
+                Disc(px, x, y, r, pass == 0 ? dark : snake);
+            }
+        float hx = 31.5f + 12.5f * Mathf.Sin(Mathf.PI * 3f + .5f) * .8f;
+        Disc(px, hx + 1, 51.5f, 5.4f, dark); Disc(px, hx + 1, 51.5f, 4.4f, snake);                 // head
+        Disc(px, hx + 2.5f, 53, 1.2f, Color.black);                                                // eye
+        Box(px, Mathf.RoundToInt(hx + 5), 50, Mathf.RoundToInt(hx + 8), 50, new Color(.9f, .1f, .1f));   // tongue
+        return Finish(px);
+    }
+
     // state: 0 healthy, 1 hurt, 2 badly hurt, 3 dead
     static Texture2D MakeFace(Color helmet, int state)
     {
@@ -124,6 +151,7 @@ public partial class QuakerGame
         if (ammoIcons != null) return;
         ammoIcons = new Texture2D[Weapons.Count];
         for (int i = 0; i < Weapons.Count; i++) ammoIcons[i] = MakeAmmoIcon(i);
+        snakeHud = MakeSnakeIcon(Color.clear, new Color(.25f, .9f, .35f), new Color(.25f, .9f, .35f), Color.white, false);
         armorIcons = new Texture2D[Armors.Count];
         for (int i = 0; i < Armors.Count; i++) armorIcons[i] = MakeArmorIcon(i);
         faces = new Texture2D[4];

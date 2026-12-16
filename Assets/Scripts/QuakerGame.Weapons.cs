@@ -148,18 +148,20 @@ public partial class QuakerGame
 
     void SpawnWeaponPickup(Vector3 pos, int w)
     {
+        var col = Weapons.All[w].color;
         var g = new GameObject("Pickup " + Weapons.All[w].name);
         g.transform.SetParent(levelRoot.transform);
-        g.transform.position = pos + Vector3.up * 1.0f;
+        g.transform.position = pos + Vector3.up * 1.05f;
         var model = WeaponModels.Build(this, w, g.transform);
-        model.localScale = Vector3.one * 1.7f; model.localPosition = new Vector3(0, 0, -.35f);
-        model.localRotation = Quaternion.Euler(0, 0, 0);
-        var halo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        DestroyImmediate(halo.GetComponent<Collider>());
-        halo.transform.SetParent(g.transform, false); halo.transform.localScale = Vector3.one * .25f;
-        halo.transform.localPosition = new Vector3(0, -.45f, 0);
-        halo.GetComponent<Renderer>().sharedMaterial = Glow(Weapons.All[w].color);
-        var pk = g.AddComponent<Pickup>(); pk.weapon = w;
+        float[] cz = { .16f, .36f, .4f, .3f, .25f, .4f };
+        model.localScale = Vector3.one * 1.9f; model.localPosition = new Vector3(0, 0, -cz[w] * 1.9f);
+        // glowing ring on the floor and a coloured light so the gun stands out in the dark
+        var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder); DestroyImmediate(ring.GetComponent<Collider>());
+        ring.transform.SetParent(levelRoot.transform); ring.transform.position = new Vector3(pos.x, pos.y + .025f, pos.z); ring.transform.localScale = new Vector3(1.2f, .012f, 1.2f);
+        ring.GetComponent<Renderer>().sharedMaterial = Glow(col * .8f);
+        var lg = new GameObject("PickupLight"); lg.transform.SetParent(g.transform, false); lg.transform.localPosition = new Vector3(0, .25f, 0);
+        var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.range = 6; l.intensity = 1.4f; l.color = Color.Lerp(col, Color.white, .3f);
+        var pk = g.AddComponent<Pickup>(); pk.weapon = w; pk.ring = ring;
         pickups.Add(pk);
     }
 

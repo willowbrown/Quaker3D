@@ -37,7 +37,7 @@ public class PlayerState
 // Core: level, local player, host-side rules. Networking is in QuakerGame.Net.cs, UI in QuakerGame.UI.cs.
 public partial class QuakerGame : MonoBehaviour
 {
-    const float Cell = 4f, WallH = 4f;
+    const float Cell = 4f, WallH = 8f, UY = 8.5f;      // UY = height of the upper floor
 
     public NetRole role = NetRole.Offline;
     public GameMode mode = GameMode.Coop;
@@ -51,14 +51,14 @@ public partial class QuakerGame : MonoBehaviour
     readonly List<Pickup> pickups = new();
     readonly List<Vector3> spawns = new();
 
-    string[] map;
+    string[] map, map2;                       // ground floor and (optional) upper floor
     GameObject levelRoot;
     Transform cam; CharacterController cc;
     float yaw, pitch, vy, nextFire, flash, hurt, nextLog;
     bool bot;
     Material baseMat, wallMat, floorMat, ceilMat;
     readonly Dictionary<int, Material> solidCache = new(), glowCache = new();
-    bool autoClear, showcase, shotOnly, gore, goreDone, giveAll, autoFire, shotTaken, armorShow, pauseMenuTest; int menuShot = -1; int startArmor = -1; int startWeapon = -1; float autoClearAt, showcaseAt;
+    bool autoClear, showcase, shotOnly, gore, goreDone, giveAll, autoFire, shotTaken, armorShow, pauseMenuTest, gunShow, stairBot; int stairView = -1, sbState; float sbStart; int menuShot = -1; int startArmor = -1; int startWeapon = -1; float autoClearAt, showcaseAt;
 
     string playerName = "Player", joinIp = "127.0.0.1";
 
@@ -83,10 +83,14 @@ public partial class QuakerGame : MonoBehaviour
             else if (s == "-autoclear") autoClear = true;
             else if (s == "-giveall") giveAll = true;
             else if (s == "-autofire") autoFire = true;
+            else if (s == "-stairbot") stairBot = true;
+            else if (s == "-stairview" && i + 1 < a.Length) int.TryParse(a[i + 1], out stairView);
+            else if (s == "-link" && i + 1 < a.Length) int.TryParse(a[i + 1], out testLink);
             else if (s == "-pausemenu") pauseMenuTest = true;
             else if (s == "-menupage" && i + 1 < a.Length) { int.TryParse(a[i + 1], out menuShot); page = (MenuPage)menuShot; }
             else if (s == "-opttab" && i + 1 < a.Length) int.TryParse(a[i + 1], out optTab);
             else if (s == "-armors") { showcase = true; armorShow = true; }
+            else if (s == "-guns") { showcase = true; gunShow = true; }
             else if (s == "-armor" && i + 1 < a.Length) int.TryParse(a[i + 1], out startArmor);
             else if (s == "-weapon" && i + 1 < a.Length) int.TryParse(a[i + 1], out startWeapon);
             else if (s == "-showcase") showcase = true;
@@ -182,9 +186,12 @@ public partial class QuakerGame : MonoBehaviour
         if (levelRoot) Destroy(levelRoot);
         levelRoot = new GameObject("Level " + (lvl + 1));
         enemies.Clear(); pickups.Clear(); spawns.Clear();
-        map = QuakerLevels.Generate(lvl, mode == GameMode.Pvp, difficulty);
+        var data = QuakerLevels.Generate(lvl, mode == GameMode.Pvp, difficulty);
+        map = data.lower; map2 = data.stairs ? data.upper : null;
         int h = map.Length, w = map[0].Length;
-
+        stairsOn = data.stairs;
+        links.Clear();
+        if (stairsOn) foreach (var L in data.links) links.Add(new RLink(L));
         var th = LevelTheme.All[lvl % LevelTheme.All.Length];
         wallMat = Mat(Color.white, QuakerTextures.Blocks(64, lvl * 31 + 1, th.wall, th.mortar, 8, 0));
         floorMat = Mat(Color.white, QuakerTextures.Blocks(64, lvl * 31 + 2, th.floor, th.mortar * .8f, 4, 32));
@@ -195,84 +202,118 @@ public partial class QuakerGame : MonoBehaviour
         RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogDensity = 0.024f;
         QualitySettings.pixelLightCount = 6;
 
-        // floor and ceiling in 16 m chunks so every chunk is lit by the torches near it
+        // ground floor in 16 m chunks so every chunk is lit by the torches near it
         const int Chunk = 4;
         for (int cz = 0; cz < h; cz += Chunk)
             for (int cx = 0; cx < w; cx += Chunk)
-            {
-                int nx = Mathf.Min(Chunk, w - cx), nz = Mathf.Min(Chunk, h - cz);
-                Slab(new Vector3(cx * Cell, 0, cz * Cell), nx * Cell, nz * Cell, true, floorMat);
-                Slab(new Vector3(cx * Cell, WallH, cz * Cell), nx * Cell, nz * Cell, false, ceilMat);
-            }
+                Slab(new Vector3(cx * Cell, 0, cz * Cell), Mathf.Min(Chunk, w - cx) * Cell, Mathf.Min(Chunk, h - cz) * Cell, true, floorMat);
 
-        for (int z = 0; z < h; z++)
-            for (int x = 0; x < w; x++)
+        // ceilings (and the upper floor) are laid cell by cell so the stairwell can stay open
+        var lowCeil = new List<Vector2Int>();
+        for (int z = 0; z < h; z++) for (int x = 0; x < w; x++) if (map[z][x] != '#' && map[z][x] != '=') lowCeil.Add(new Vector2Int(x, z));
+        SlabCells(lowCeil, WallH, false, ceilMat, .5f);
+        if (map2 != null)
+        {
+            var upFloor = new List<Vector2Int>(); var upCeil = new List<Vector2Int>();
+            for (int z = 0; z < h; z++) for (int x = 0; x < w; x++)
             {
-                char c = map[z][x];
-                Vector3 p = new Vector3((x + .5f) * Cell, 0, (z + .5f) * Cell);
-                if (c == '#')
-                {
-                    // only build walls that touch open floor (keeps big levels cheap)
-                    bool edge = false;
-                    for (int dz = -1; dz <= 1 && !edge; dz++)
-                        for (int dx = -1; dx <= 1; dx++)
-                        {
-                            int nx = x + dx, nz = z + dz;
-                            if (nx >= 0 && nz >= 0 && nx < w && nz < h && map[nz][nx] != '#') { edge = true; break; }
-                        }
-                    if (!edge) continue;
-                    var wl = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    wl.transform.SetParent(levelRoot.transform);
-                    wl.transform.position = p + Vector3.up * WallH / 2;
-                    wl.transform.localScale = new Vector3(Cell, WallH, Cell);
-                    wl.GetComponent<Renderer>().sharedMaterial = wallMat;
-                }
-                else if (c == 'P' || c == 'S') spawns.Add(p + Vector3.up * 1.1f);
-                else if (c == 'E' && mode == GameMode.Coop) SpawnEnemy(p, false);
-                else if (c == 'B' && mode == GameMode.Coop) SpawnEnemy(p, true);
-                else if (c == 'H' || c == 'A') SpawnPickup(p, c == 'H');
-                else if (c >= '1' && c <= '5') SpawnWeaponPickup(p, c - '0');
-                else if (c >= 'a' && c <= 'f') SpawnArmorPickup(p, c - 'a');
+                char c2 = map2[z][x];
+                if (c2 != '#') upCeil.Add(new Vector2Int(x, z));
+                if (c2 != '#' && c2 != 'w') upFloor.Add(new Vector2Int(x, z));
             }
+            SlabCells(upFloor, UY, true, floorMat, .5f);
+            SlabCells(upCeil, UY + WallH, false, ceilMat, .5f);
+            foreach (var rl in links) BuildLink(rl);
+        }
+
+        int layers = map2 != null ? 2 : 1;
+        for (int layer = 0; layer < layers; layer++)
+        {
+            var m = layer == 0 ? map : map2; float by = layer == 0 ? 0f : UY;
+            float wallTop = (layer == 0 && map2 != null) ? UY : WallH;          // ground-floor walls reach up to the upper floor
+            for (int z = 0; z < h; z++)
+                for (int x = 0; x < w; x++)
+                {
+                    char c = m[z][x];
+                    Vector3 p = new Vector3((x + .5f) * Cell, by, (z + .5f) * Cell);
+                    if (c == '#')
+                    {
+                        // only build walls that touch open floor (keeps big levels cheap)
+                        bool edge = false;
+                        for (int dz = -1; dz <= 1 && !edge; dz++)
+                            for (int dx = -1; dx <= 1; dx++)
+                            {
+                                int nx = x + dx, nz = z + dz;
+                                if (nx >= 0 && nz >= 0 && nx < w && nz < h && m[nz][nx] != '#') { edge = true; break; }
+                            }
+                        if (!edge) continue;
+                        var wl = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        wl.transform.SetParent(levelRoot.transform);
+                        wl.transform.position = p + Vector3.up * wallTop / 2;
+                        wl.transform.localScale = new Vector3(Cell, wallTop, Cell);
+                        wl.GetComponent<Renderer>().sharedMaterial = wallMat;
+                    }
+                    else if (c == 'P' || c == 'S') spawns.Add(p + Vector3.up * 1.1f);
+                    else if (c == 'E' && mode == GameMode.Coop) SpawnEnemy(p, false);
+                    else if (c == 'B' && mode == GameMode.Coop) SpawnEnemy(p, true);
+                    else if (c == 'H' || c == 'A') SpawnPickup(p, c == 'H');
+                    else if (c >= '1' && c <= '5') SpawnWeaponPickup(p, c - '0');
+                    else if (c >= 'a' && c <= 'f') SpawnArmorPickup(p, c - 'a');
+                }
+        }
+        BuildDropPool();
         if (spawns.Count == 0) spawns.Add(new Vector3(1.5f * Cell, 1.1f, 1.5f * Cell));
 
         // torches on the walls (a standing brazier where there is no wall nearby)
         var woodMat = Solid(new Color(.2f, .12f, .07f)); var flameMat = Glow(Color.Lerp(th.light, Color.white, .3f));
         int[] ddx = { 1, -1, 0, 0 }, ddz = { 0, 0, 1, -1 };
-        for (int z = 2; z < h - 1; z += 4)
-            for (int x = 2; x < w - 1; x += 4)
-            {
-                if (map[z][x] == '#') continue;
-                Vector3 c0 = new Vector3((x + .5f) * Cell, 0, (z + .5f) * Cell);
-                int dir = -1; for (int k = 0; k < 4; k++) if (map[z + ddz[k]][x + ddx[k]] == '#') { dir = k; break; }
-                var tg = new GameObject("Torch"); tg.transform.SetParent(levelRoot.transform);
-                Transform flame;
-                if (dir >= 0)
+        for (int layer = 0; layer < layers; layer++)
+        {
+            var m = layer == 0 ? map : map2; float by = layer == 0 ? 0f : UY;
+            for (int z = 2; z < h - 1; z += 4)
+                for (int x = 2; x < w - 1; x += 4)
                 {
-                    Vector3 d = new Vector3(ddx[dir], 0, ddz[dir]);
-                    tg.transform.position = c0 + d * (Cell / 2 - .12f) + Vector3.up * 2.1f;
-                    var stick = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(stick.GetComponent<Collider>());
-                    stick.transform.SetParent(tg.transform, false); stick.transform.localScale = new Vector3(.12f, .6f, .12f); stick.transform.localPosition = -d * .02f;
-                    stick.transform.localRotation = Quaternion.Euler(Vector3.Cross(Vector3.up, d) * -18f); stick.GetComponent<Renderer>().sharedMaterial = woodMat;
-                    flame = MakeFlame(tg.transform, new Vector3(0, .42f, 0) - d * .1f, flameMat);
-                    var lg = new GameObject("TorchLight"); lg.transform.SetParent(tg.transform, false); lg.transform.localPosition = new Vector3(0, .5f, 0) - d * .7f;
-                    var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.range = 16; l.intensity = 2.1f; l.color = th.light;
-                    tg.AddComponent<TorchFlicker>().Init(l, flame, 2.1f);
+                    if (m[z][x] == '#' || m[z][x] == '=' || m[z][x] == 'w') continue;
+                    Vector3 c0 = new Vector3((x + .5f) * Cell, by, (z + .5f) * Cell);
+                    int dir = -1; for (int k = 0; k < 4; k++) if (m[z + ddz[k]][x + ddx[k]] == '#') { dir = k; break; }
+                    var tg = new GameObject("Torch"); tg.transform.SetParent(levelRoot.transform);
+                    Transform flame;
+                    if (dir >= 0)
+                    {
+                        Vector3 d = new Vector3(ddx[dir], 0, ddz[dir]);
+                        tg.transform.position = c0 + d * (Cell / 2 - .12f) + Vector3.up * 2.6f;
+                        var stick = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(stick.GetComponent<Collider>());
+                        stick.transform.SetParent(tg.transform, false); stick.transform.localScale = new Vector3(.12f, .6f, .12f); stick.transform.localPosition = -d * .02f;
+                        stick.transform.localRotation = Quaternion.Euler(Vector3.Cross(Vector3.up, d) * -18f); stick.GetComponent<Renderer>().sharedMaterial = woodMat;
+                        flame = MakeFlame(tg.transform, new Vector3(0, .42f, 0) - d * .1f, flameMat);
+                        var lg = new GameObject("TorchLight"); lg.transform.SetParent(tg.transform, false); lg.transform.localPosition = new Vector3(0, .5f, 0) - d * .7f;
+                        var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.range = 16; l.intensity = 2.1f; l.color = th.light;
+                        tg.AddComponent<TorchFlicker>().Init(l, flame, 2.1f);
+                    }
+                    else
+                    {
+                        tg.transform.position = c0;
+                        var pot = GameObject.CreatePrimitive(PrimitiveType.Cylinder); Destroy(pot.GetComponent<Collider>());
+                        pot.transform.SetParent(tg.transform, false); pot.transform.localScale = new Vector3(.6f, .5f, .6f); pot.transform.localPosition = new Vector3(0, .5f, 0); pot.GetComponent<Renderer>().sharedMaterial = woodMat;
+                        flame = MakeFlame(tg.transform, new Vector3(0, 1.25f, 0), flameMat);
+                        var lg = new GameObject("TorchLight"); lg.transform.SetParent(tg.transform, false); lg.transform.localPosition = new Vector3(0, 2.4f, 0);
+                        var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.range = 16; l.intensity = 2.1f; l.color = th.light;
+                        tg.AddComponent<TorchFlicker>().Init(l, flame, 2.1f);
+                    }
                 }
-                else
-                {
-                    tg.transform.position = c0;
-                    var pot = GameObject.CreatePrimitive(PrimitiveType.Cylinder); Destroy(pot.GetComponent<Collider>());
-                    pot.transform.SetParent(tg.transform, false); pot.transform.localScale = new Vector3(.6f, .5f, .6f); pot.transform.localPosition = new Vector3(0, .5f, 0); pot.GetComponent<Renderer>().sharedMaterial = woodMat;
-                    flame = MakeFlame(tg.transform, new Vector3(0, 1.25f, 0), flameMat);
-                    var lg = new GameObject("TorchLight"); lg.transform.SetParent(tg.transform, false); lg.transform.localPosition = new Vector3(0, 1.9f, 0);
-                    var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.range = 16; l.intensity = 2.1f; l.color = th.light;
-                    tg.AddComponent<TorchFlicker>().Init(l, flame, 2.1f);
-                }
-            }
-        Debug.Log($"[Quaker] level {lvl + 1} '{QuakerLevels.Names[lvl]}' {w}x{h} difficulty={difficulty} enemies={enemies.Count}");
+        }
+        // lamps over each staircase / ramp, at the bottom and at the top
+        foreach (var rl in links)
+        {
+            var sl = new GameObject("LinkLight"); sl.transform.SetParent(levelRoot.transform);
+            sl.transform.position = rl.origin + rl.dir * (Cell * .9f) + Vector3.up * 5f;
+            var l2 = sl.AddComponent<Light>(); l2.type = LightType.Point; l2.range = 18; l2.intensity = 2f; l2.color = th.light;
+            var sl2 = new GameObject("LinkLight2"); sl2.transform.SetParent(levelRoot.transform);
+            sl2.transform.position = rl.origin + rl.dir * (rl.run + Cell * .7f) + Vector3.up * (UY + 1.6f);
+            var l3 = sl2.AddComponent<Light>(); l3.type = LightType.Point; l3.range = 16; l3.intensity = 1.8f; l3.color = th.light;
+        }
+        Debug.Log($"[Quaker] level {lvl + 1} '{QuakerLevels.Names[lvl]}' {w}x{h} difficulty={difficulty} enemies={enemies.Count} links={links.Count}");
     }
-
     Transform MakeFlame(Transform parent, Vector3 pos, Material m)
     {
         var f = new GameObject("flame"); f.AddComponent<MeshFilter>().sharedMesh = CreatureBuilder.Cone(); f.AddComponent<MeshRenderer>().sharedMaterial = m;
@@ -302,7 +343,7 @@ public partial class QuakerGame : MonoBehaviour
         var pl = new GameObject("Player");
         pl.transform.position = spawns[0];
         cc = pl.AddComponent<CharacterController>();
-        cc.height = 2f; cc.radius = 0.4f; cc.center = Vector3.zero;
+        cc.height = 2f; cc.radius = 0.4f; cc.center = Vector3.zero; cc.stepOffset = .45f; cc.slopeLimit = 50f;
         var pa = pl.AddComponent<PlayerAvatar>(); pa.id = localId; pa.isLocal = true;
         var camGo = new GameObject("Camera"); camGo.tag = "MainCamera";
         camGo.AddComponent<AudioListener>();
@@ -361,7 +402,7 @@ public partial class QuakerGame : MonoBehaviour
         var rig = CreatureBuilder.Build(this, type, g.transform, skin, s);
 
         var e = g.AddComponent<Enemy>();
-        e.game = this; e.rig = rig; e.boss = boss; e.home = g.transform.position; e.netPos = e.home;
+        e.game = this; e.rig = rig; e.boss = boss; e.yOff = 1.1f * s; e.home = g.transform.position; e.netPos = e.home;
         float hpMul = QuakerLevels.HpMul(difficulty);
         float spd = type == CreatureType.Hound ? 1.35f : type == CreatureType.Floater ? 0.85f : 1f;
         e.hp = Mathf.RoundToInt((boss ? QuakerLevels.BossHp(level) : QuakerLevels.EnemyHp(level)) * hpMul * HpScale * (type == CreatureType.Hound ? 0.7f : 1f));
@@ -389,8 +430,32 @@ public partial class QuakerGame : MonoBehaviour
             gb.AddComponent<Gib>().dripsBlood = i % 2 == 0;
         }
     }
+    // Health box: a white first-aid kit with red crosses and a faint green glow. Walk over it to heal; it is then gone.
+    void SpawnMedkit(Vector3 p)
+    {
+        var g = new GameObject("Health box"); g.transform.SetParent(levelRoot.transform);
+        g.transform.position = p + Vector3.up * .75f;
+        var bx = g.AddComponent<BoxCollider>(); bx.isTrigger = true; bx.size = Vector3.one * .8f;
+        var white = PBR(new Color(.93f, .94f, .96f), null, 0f, .45f); var red = PBR(new Color(.85f, .06f, .06f), null, 0f, .35f); var grey = PBR(new Color(.25f, .26f, .3f), null, .6f, .5f);
+        void Part(PrimitiveType t, Vector3 pos, Vector3 sc, Material m) { var o = GameObject.CreatePrimitive(t); Destroy(o.GetComponent<Collider>()); o.transform.SetParent(g.transform, false); o.transform.localPosition = pos; o.transform.localScale = sc; o.GetComponent<Renderer>().sharedMaterial = m; }
+        Part(PrimitiveType.Cube, Vector3.zero, new Vector3(.7f, .46f, .46f), white);                         // case
+        Part(PrimitiveType.Cube, new Vector3(0, .24f, 0), new Vector3(.72f, .04f, .48f), grey);               // lid rim
+        Part(PrimitiveType.Cube, new Vector3(0, .27f, 0), new Vector3(.24f, .03f, .1f), grey);                // handle
+        if (snakeBox == null) snakeBox = MakeSnakeIcon(Color.white, new Color(.8f, .08f, .08f), new Color(.8f, .08f, .08f), new Color(.25f, .26f, .3f), true);
+        var decalM = PBR(new Color(.93f, .94f, .96f), snakeBox, 0f, .45f);
+        void Decal(Vector3 pos, Vector3 euler, float size) { var o = GameObject.CreatePrimitive(PrimitiveType.Quad); Destroy(o.GetComponent<Collider>()); o.transform.SetParent(g.transform, false); o.transform.localPosition = pos; o.transform.localEulerAngles = euler; o.transform.localScale = new Vector3(size, size, 1); o.GetComponent<Renderer>().sharedMaterial = decalM; }
+        Decal(new Vector3(0, -.01f, .2355f), new Vector3(0, 180, 0), .38f); Decal(new Vector3(0, -.01f, -.2355f), Vector3.zero, .38f);   // health snake on the long faces
+        Decal(new Vector3(.3555f, -.01f, 0), new Vector3(0, -90, 0), .36f); Decal(new Vector3(-.3555f, -.01f, 0), new Vector3(0, 90, 0), .36f); Part(PrimitiveType.Cube, new Vector3(-.2f, -.235f, 0), new Vector3(.12f, .02f, .4f), grey);            // feet
+        Part(PrimitiveType.Cube, new Vector3(.2f, -.235f, 0), new Vector3(.12f, .02f, .4f), grey);
+        var lg = new GameObject("HealthGlow"); lg.transform.SetParent(g.transform, false); lg.transform.localPosition = new Vector3(0, .5f, 0);
+        var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.range = 6; l.intensity = 1.1f; l.color = new Color(.4f, 1f, .5f);
+        var pk = g.AddComponent<Pickup>(); pk.isHealth = true;
+        pickups.Add(pk);
+    }
+
     void SpawnPickup(Vector3 p, bool hp)
     {
+        if (hp) { SpawnMedkit(p); return; }
         var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
         g.transform.SetParent(levelRoot.transform);
         g.transform.position = p + Vector3.up * 0.8f; g.transform.localScale = Vector3.one * .6f;
@@ -429,7 +494,8 @@ public partial class QuakerGame : MonoBehaviour
                     var ag = new GameObject("armor" + t); ag.transform.position = o + new Vector3((t - 2.5f) * 2.4f, 1.6f, 4f); ag.transform.rotation = Quaternion.Euler(0, 200, 0);
                     ArmorModels.Build(this, t, ag.transform).localScale = Vector3.one * 1.5f;
                 }
-            Teleport(o + new Vector3(0, 1.4f, -1)); yaw = 0; pitch = armorShow ? 8 : 4;
+            if (gunShow) for (int k = 0; k < Weapons.Count; k++) SpawnWeaponPickup(o + new Vector3((k - 2.5f) * 1.9f, 0, 4f), k);
+            Teleport(o + new Vector3(0, 1.4f, -1)); yaw = 0; pitch = (armorShow || gunShow) ? 8 : 4;
         }
         else if (gore && !goreDone && Time.time > showcaseAt - 2.2f)
         {
@@ -458,6 +524,13 @@ public partial class QuakerGame : MonoBehaviour
     // ---------------------------------------------------------------- local player
     void Update()
     {
+        if (Input.GetKeyDown(KeyCode.F11) || (Input.GetKeyDown(KeyCode.Return) && (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt))))
+        {
+            QuakerSettings.fullscreen = !Screen.fullScreen;
+            if (QuakerSettings.fullscreen) Screen.SetResolution(Screen.currentResolution.width, Screen.currentResolution.height, FullScreenMode.FullScreenWindow);
+            else Screen.SetResolution(1280, 720, FullScreenMode.Windowed);
+            QuakerSettings.resW = 0; QuakerSettings.Save();
+        }
         if (!started)
         {
             if (!menuListener && Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Length == 0) menuListener = gameObject.AddComponent<AudioListener>();   // so the menu can play test sounds
@@ -501,6 +574,7 @@ public partial class QuakerGame : MonoBehaviour
             fire = Input.GetMouseButton(0);
             if (bot) { mx = 1.5f; my = 0; hx = 0; vz = 1; fire = true; jump = false; }
         }
+        if (stairsOn && (stairBot || stairView >= 0)) StairTestTick(ps, ref hx, ref vz, ref fire, ref mx, ref my);
         yaw += mx * 2.2f;
         pitch = Mathf.Clamp(pitch - my * 2.2f, -85, 85);
         cc.transform.rotation = Quaternion.Euler(0, yaw, 0);
@@ -549,11 +623,13 @@ public partial class QuakerGame : MonoBehaviour
                     else if (pk.armorTier >= 0) { if (!GiveArmor(p, pk.armorTier)) continue; }
                     else if (pk.isHealth) { if (p.health >= 100) continue; p.health = Mathf.Min(100, p.health + 35); }
                     else GiveAmmoBox(p);
-                    pk.gameObject.SetActive(false); pk.respawnAt = t + 20; if (p.id == localId) PlayLocal(Sfx.Pickup); break;
+                    pk.gameObject.SetActive(false); pk.respawnAt = (pk.isDrop || (pk.isHealth && mode != GameMode.Pvp)) ? float.MaxValue : t + 20; if (p.id == localId) PlayLocal(Sfx.Pickup); break;
                 }
             }
             else if (phase == Phase.Playing && t >= pk.respawnAt) pk.gameObject.SetActive(true);
         }
+
+        DropTick();
 
         // co-op: if the whole team is down, the level restarts
         if (mode == GameMode.Coop && phase == Phase.Playing)
@@ -573,8 +649,23 @@ public partial class QuakerGame : MonoBehaviour
         if (role == NetRole.Host) HostNetTick();
     }
 
+    // A dead player comes back at a random open spot on either floor, as far from the living players (and, in co-op, the monsters) as luck allows.
     Vector3 PickSpawn(int exclude)
     {
+        if (openCells.Count > 0)
+        {
+            Vector3 pick = spawns[0]; float bestD = -1;
+            for (int i = 0; i < 12; i++)
+            {
+                Vector3 c = openCells[Random.Range(0, openCells.Count)] + Vector3.up * 1.1f;
+                float d = 1000f;
+                foreach (var p in players.Values) if (p.id != exclude && p.alive) d = Mathf.Min(d, (p.pos - c).sqrMagnitude);
+                foreach (var e in enemies) if (!e.dead) d = Mathf.Min(d, (e.transform.position - c).sqrMagnitude);
+                if (d > bestD) { bestD = d; pick = c; }
+                if (d > 400f) break;                                   // far enough from everyone: take it
+            }
+            return pick;
+        }
         Vector3 best = spawns[0]; float bs = -1;
         foreach (var s in spawns)
         {

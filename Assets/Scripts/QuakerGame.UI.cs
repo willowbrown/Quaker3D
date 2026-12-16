@@ -199,10 +199,12 @@ public partial class QuakerGame
         int fs = !ps.alive || ps.health <= 0 ? 3 : ps.health < 30 ? 2 : ps.health < 65 ? 1 : 0;
         GUI.color = Color.white; GUI.DrawTexture(new Rect(fx, by, box, box), faces[fs]);
         if (hurt > 0) { GUI.color = new Color(1, 0, 0, hurt * .5f); GUI.DrawTexture(new Rect(fx, by, box, box), Texture2D.whiteTexture); }
-        GUI.color = ps.health > 30 ? Color.white : Color.red; GUI.Label(new Rect(fx + box + 10 * sc, by, 200 * sc, box), ps.health.ToString(), num);
+        float ic = box * .62f;
+        GUI.color = ps.health > 30 ? Color.white : new Color(1f, .35f, .3f); GUI.DrawTexture(new Rect(fx + box + 8 * sc, by + (box - ic) / 2, ic, ic), snakeHud);
+        GUI.color = ps.health > 30 ? Color.white : Color.red; GUI.Label(new Rect(fx + box + 14 * sc + ic, by, 200 * sc, box), ps.health.ToString(), num);
 
         // armor: a picture of the armor you wear with the points left to its right
-        float arx = fx + box + 150 * sc; bool wearing = ps.armorTier >= 0 && ps.armor > 0;
+        float arx = fx + box + 150 * sc + box * .62f + 14 * sc; bool wearing = ps.armorTier >= 0 && ps.armor > 0;
         int at = wearing ? ps.armorTier : 0;
         GUI.color = wearing ? Color.white : new Color(1, 1, 1, .22f); GUI.DrawTexture(new Rect(arx, by, box, box), armorIcons[at]);
         if (wearing) { GUI.color = Armors.All[at].color; GUI.Label(new Rect(arx + box + 10 * sc, by, 220 * sc, 24 * sc), Armors.All[at].name.ToUpper(), wname); }

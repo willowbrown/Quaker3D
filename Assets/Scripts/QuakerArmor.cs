@@ -72,7 +72,7 @@ public static class ArmorModels
     static float Sm(float x) { x = Mathf.Clamp01(x); return x * x * (3 - 2 * x); }
 
     static readonly Texture2D[] texCache = new Texture2D[24];
-    static Texture2D Cached(int key, System.Func<Texture2D> make) { if (texCache[key] == null) texCache[key] = make(); return texCache[key]; }
+    static Texture2D Cached(int key, System.Func<Texture2D> make) { if (texCache[key] == null) texCache[key] = make != null ? make() : QuakerTextures.Leather(11, Color.white); return texCache[key]; }
 
     public static Transform Build(QuakerGame g, int tier, Transform parent)
     {
