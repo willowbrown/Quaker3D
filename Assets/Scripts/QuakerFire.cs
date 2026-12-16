@@ -36,7 +36,7 @@ public partial class QuakerGame
 
     ParticleSystem NewPS(Transform parent, string name, Material m)
     {
-        var go = new GameObject(name); go.transform.SetParent(parent, false);
+        var go = new GameObject(name); if (parent != null) go.transform.SetParent(parent, false);
         var ps = go.AddComponent<ParticleSystem>();
         ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         var r = go.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = m; r.renderMode = ParticleSystemRenderMode.Billboard;

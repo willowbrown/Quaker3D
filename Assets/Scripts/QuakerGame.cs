@@ -58,7 +58,7 @@ public partial class QuakerGame : MonoBehaviour
     bool bot;
     Material baseMat, wallMat, floorMat, ceilMat;
     readonly Dictionary<int, Material> solidCache = new(), glowCache = new();
-    bool autoClear, showcase, shotOnly, gore, goreDone, giveAll, autoFire, shotTaken, armorShow, pauseMenuTest, gunShow, fireShow, stairBot; int stairView = -1, sbState, closeIdx = -1, nzFrames; float sumMx; float sbStart; int menuShot = -1; int startArmor = -1; int startWeapon = -1; float autoClearAt, showcaseAt;
+    bool autoClear, showcase, shotOnly, gore, goreDone, giveAll, autoFire, shotTaken, armorShow, pauseMenuTest, gunShow, fireShow, stairBot; float flameT; int stairView = -1, sbState, closeIdx = -1, nzFrames; float sumMx; float sbStart; int menuShot = -1; int startArmor = -1; int startWeapon = -1; float autoClearAt, showcaseAt;
 
     string playerName = "Player", joinIp = "127.0.0.1";
 
@@ -529,6 +529,7 @@ public partial class QuakerGame : MonoBehaviour
         }
         else if (Time.time > showcaseAt && !shotTaken)
         {
+            if (autoFire && cur == 6) { if (flameT == 0) flameT = Time.time; players[localId].lastFire = -10; if (gun) gun.Kick(.1f); HostFire(localId, cam.forward, cur); if (Time.time - flameT < .8f) return; }
             shotTaken = true;
             if (autoFire) { players[localId].lastFire = -10; if (gun) gun.Kick(Weapons.All[cur].kick); flash = .6f; HostFire(localId, cam.forward, cur); }
             ScreenCapture.CaptureScreenshot("F:/source/repos/q3d_showcase.png");

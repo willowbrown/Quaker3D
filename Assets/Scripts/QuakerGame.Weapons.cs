@@ -206,21 +206,47 @@ public partial class QuakerGame
         Vector3 start = from + dir * .6f + Vector3.down * .25f;
         if (shooter == localId && gun != null) start = gun.Muzzle(w);
         else if (players.TryGetValue(shooter, out var sp) && sp.avatar != null && sp.avatar.rig != null && sp.avatar.rig.armR != null) start = sp.avatar.rig.armR.TransformPoint(new Vector3(0, -1.22f, 0));
-        for (int i = 0; i < 4; i++)
+        EnsureFlameJet();
+        for (int i = 0; i < 6; i++)
         {
-            var b = GameObject.CreatePrimitive(PrimitiveType.Sphere); DestroyImmediate(b.GetComponent<Collider>());
-            b.transform.position = start; b.transform.localScale = Vector3.one * .18f;
-            var fb = b.AddComponent<FlameBlob>(); fb.mats = flameMats;
-            float speed = Random.Range(13f, 19f);
-            fb.vel = (dir + Random.insideUnitSphere * .09f).normalized * speed; fb.life = Mathf.Clamp(len / speed * 1.05f, .22f, .85f); fb.size = Random.Range(.9f, 1.5f);
+            float speed = Random.Range(12f, 18f);
+            var ep = new ParticleSystem.EmitParams();
+            ep.position = start + Random.insideUnitSphere * .05f;
+            ep.velocity = (dir + Random.insideUnitSphere * .1f).normalized * speed;
+            ep.startLifetime = Mathf.Clamp(len / speed * 1.05f, .3f, .9f);
+            ep.startSize = Random.Range(.45f, .8f); ep.rotation = Random.Range(0f, 360f);
+            flameJet.Emit(ep, 1);
         }
-        if (Time.time - lastFlameLight > .05f)
+        if (Random.value < .5f)
+        {
+            var ep = new ParticleSystem.EmitParams(); ep.position = start; ep.velocity = (dir + Random.insideUnitSphere * .3f).normalized * Random.Range(6f, 14f);
+            ep.startLifetime = Random.Range(.6f, 1.1f); ep.startSize = Random.Range(.03f, .06f); ep.startColor = new Color(1f, .7f, .2f, 1f);
+            flameJet.Emit(ep, 1);
+        }        if (Time.time - lastFlameLight > .05f)
         {
             lastFlameLight = Time.time;
             var l = new GameObject("FlameLight").AddComponent<Light>(); l.transform.position = start + dir * Mathf.Min(len, 4f); l.color = new Color(1f, .55f, .2f); l.range = 10; l.intensity = 2.2f; Destroy(l.gameObject, .08f);
         }
     }
-    float lastFlameSfx, lastFlameLight;
+    float lastFlameSfx, lastFlameLight; ParticleSystem flameJet;
+    // one world-space particle system that every flamethrower shot emits into: soft additive puffs that swell and cool as they fly
+    void EnsureFlameJet()
+    {
+        if (flameJet != null) return;
+        if (fireMat == null) { fireMat = ParticleMat(true); smokeMat = ParticleMat(false); }
+        var ps = NewPS(null, "FlameJet", fireMat); flameJet = ps; flameJet.transform.SetParent(null);
+        var m = ps.main; m.loop = false; m.playOnAwake = false; m.maxParticles = 600; m.startColor = Color.white; m.gravityModifier = -.12f; m.startSpeed = 0f;
+        var em = ps.emission; em.enabled = false; var sh = ps.shape; sh.enabled = false;
+        var col = ps.colorOverLifetime; col.enabled = true; var g = new Gradient();
+        g.SetKeys(new[] { new GradientColorKey(new Color(1f, .95f, .7f), 0f), new GradientColorKey(new Color(1f, .62f, .15f), .25f), new GradientColorKey(new Color(.9f, .22f, .04f), .6f), new GradientColorKey(new Color(.3f, .05f, .02f), 1f) },
+                  new[] { new GradientAlphaKey(.9f, 0f), new GradientAlphaKey(.8f, .5f), new GradientAlphaKey(0f, 1f) });
+        col.color = g;
+        var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0, .35f), new Keyframe(.5f, 1.2f), new Keyframe(1, 1.9f)));
+        var nz = ps.noise; nz.enabled = true; nz.strength = 1.2f; nz.frequency = .8f; nz.scrollSpeed = 1.5f;
+        var lim = ps.limitVelocityOverLifetime; lim.enabled = true; lim.dampen = .08f; lim.limit = 3f;
+        var rot = ps.rotationOverLifetime; rot.enabled = true; rot.z = new ParticleSystem.MinMaxCurve(-1.2f, 1.2f);
+        ps.Play();
+    }
 
     public void SpawnShotFx(Vector3 from, Vector3 to, bool hit, int w, int shooter)
     {
