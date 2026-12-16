@@ -58,7 +58,7 @@ public partial class QuakerGame : MonoBehaviour
     bool bot;
     Material baseMat, wallMat, floorMat, ceilMat;
     readonly Dictionary<int, Material> solidCache = new(), glowCache = new();
-    bool autoClear, showcase, shotOnly, gore, goreDone, giveAll, autoFire, shotTaken, armorShow, pauseMenuTest, gunShow, stairBot; int stairView = -1, sbState; float sbStart; int menuShot = -1; int startArmor = -1; int startWeapon = -1; float autoClearAt, showcaseAt;
+    bool autoClear, showcase, shotOnly, gore, goreDone, giveAll, autoFire, shotTaken, armorShow, pauseMenuTest, gunShow, stairBot; int stairView = -1, sbState, closeIdx = -1; float sbStart; int menuShot = -1; int startArmor = -1; int startWeapon = -1; float autoClearAt, showcaseAt;
 
     string playerName = "Player", joinIp = "127.0.0.1";
 
@@ -84,6 +84,7 @@ public partial class QuakerGame : MonoBehaviour
             else if (s == "-giveall") giveAll = true;
             else if (s == "-autofire") autoFire = true;
             else if (s == "-stairbot") stairBot = true;
+            else if (s == "-close" && i + 1 < a.Length) int.TryParse(a[i + 1], out closeIdx);
             else if (s == "-stairview" && i + 1 < a.Length) int.TryParse(a[i + 1], out stairView);
             else if (s == "-link" && i + 1 < a.Length) int.TryParse(a[i + 1], out testLink);
             else if (s == "-pausemenu") pauseMenuTest = true;
@@ -498,7 +499,7 @@ public partial class QuakerGame : MonoBehaviour
                     ArmorModels.Build(this, t, ag.transform).localScale = Vector3.one * 1.5f;
                 }
             if (gunShow) for (int k = 0; k < Weapons.Count; k++) SpawnWeaponPickup(o + new Vector3((k - 2.5f) * 1.9f, 0, 4f), k);
-            Teleport(o + new Vector3(0, 1.4f, -1)); yaw = 0; pitch = (armorShow || gunShow) ? 8 : 4;
+            Teleport(closeIdx >= 0 ? o + new Vector3((closeIdx - 2.5f) * 3.6f, 1.5f, 5.2f) : o + new Vector3(0, 1.4f, -1)); yaw = 0; pitch = (armorShow || gunShow) ? 8 : 4;
         }
         else if (gore && !goreDone && Time.time > showcaseAt - 2.2f)
         {
