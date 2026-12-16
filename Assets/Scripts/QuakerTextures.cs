@@ -89,6 +89,69 @@ public static class QuakerTextures
         return Finish(px, n);
     }
 
+    static Texture2D FinishSoft(Color[] px, int n)
+    {
+        var t = new Texture2D(n, n, TextureFormat.RGBA32, true) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Repeat, anisoLevel = 4 };
+        t.SetPixels(px); t.Apply(true); return t;
+    }
+
+    // Brushed metal with scratches, dings and (optionally) rust. White base so the material colour tints it.
+    public static Texture2D Metal(int seed, Color baseCol, float rust)
+    {
+        int n = 128; var r = new System.Random(seed); var nz = Noise(n, seed + 3); var nz2 = Noise(n, seed + 9); var px = new Color[n * n];
+        var row = new float[n]; for (int y = 0; y < n; y++) row[y] = (float)r.NextDouble();
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float v = .72f + nz[y * n + x] * .25f + (row[y] - .5f) * .12f + ((float)r.NextDouble() - .5f) * .05f;
+                var c = baseCol * v; c.a = 1;
+                if (rust > 0 && nz2[y * n + x] > .62f - rust * .25f) c = Color.Lerp(c, new Color(.45f, .22f, .1f) * (.7f + nz[y * n + x]), Mathf.Clamp01((nz2[y * n + x] - .55f) * 4f * rust + .2f));
+                px[y * n + x] = c;
+            }
+        for (int k = 0; k < 22; k++)                       // scratches
+        {
+            int x = r.Next(n), y = r.Next(n), len = r.Next(8, 30); float dx = (float)(r.NextDouble() * 2 - 1), dy = (float)(r.NextDouble() * .5f - .25f);
+            for (int s = 0; s < len; s++)
+            {
+                int xx = ((int)(x + dx * s) % n + n) % n, yy = ((int)(y + dy * s) % n + n) % n;
+                var c = px[yy * n + xx]; px[yy * n + xx] = new Color(Mathf.Min(1, c.r * 1.25f), Mathf.Min(1, c.g * 1.25f), Mathf.Min(1, c.b * 1.25f), 1);
+            }
+        }
+        return FinishSoft(px, n);
+    }
+
+    // Leather: fine grain with stitched seams down the front and back.
+    public static Texture2D Leather(int seed, Color baseCol)
+    {
+        int n = 128; var r = new System.Random(seed); var nz = Noise(n, seed + 4); var px = new Color[n * n];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float grain = (float)r.NextDouble();
+                float v = .62f + nz[y * n + x] * .35f + (grain > .86f ? -.12f : 0) + (grain < .08f ? .08f : 0);
+                var c = baseCol * v; c.a = 1;
+                int dx = Mathf.Abs(x - n / 4), dx2 = Mathf.Abs(x - 3 * n / 4);
+                if ((dx <= 1 || dx2 <= 1) && (y / 5) % 2 == 0) c = new Color(.9f, .8f, .55f);                 // stitches
+                else if (dx == 3 || dx2 == 3) c *= .7f;                                                          // seam crease
+                px[y * n + x] = c;
+            }
+        return FinishSoft(px, n);
+    }
+
+    // Woven ballistic cloth.
+    public static Texture2D Weave(int seed, Color baseCol)
+    {
+        int n = 128; var r = new System.Random(seed); var nz = Noise(n, seed + 6); var px = new Color[n * n];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                bool over = ((x / 4) + (y / 4)) % 2 == 0;
+                float thread = over ? (x % 4 == 0 || x % 4 == 3 ? .7f : 1f) : (y % 4 == 0 || y % 4 == 3 ? .7f : 1f);
+                float v = (.55f + nz[y * n + x] * .3f) * thread * (over ? 1f : .86f) + ((float)r.NextDouble() - .5f) * .05f;
+                var c = baseCol * v; c.a = 1; px[y * n + x] = c;
+            }
+        return FinishSoft(px, n);
+    }
     // Rough rock / plaster for ceilings: blotchy with a few dark cracks.
     public static Texture2D Rough(int n, int seed, Color baseCol)
     {
