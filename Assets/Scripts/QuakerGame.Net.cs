@@ -247,7 +247,7 @@ public partial class QuakerGame
         foreach (var p in players.Values) if (p.ep != null) SendTo(p.ep);
     }
 
-    void BroadcastShot(int shooter, Vector3 from, Vector3 to, bool hit, int weapon)
+    public void BroadcastShot(int shooter, Vector3 from, Vector3 to, bool hit, int weapon)
     {
         SpawnShotFx(from, to, hit, weapon, shooter);
         if (role != NetRole.Host) return;

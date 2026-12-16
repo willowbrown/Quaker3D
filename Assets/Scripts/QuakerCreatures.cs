@@ -53,7 +53,7 @@ public class CreatureRig : MonoBehaviour
                 {
                     float sw = Mathf.Sin(phase) * 45f * amp;
                     legL.localRotation = Quaternion.Euler(sw, 0, 0); legR.localRotation = Quaternion.Euler(-sw, 0, 0);
-                    if (type == CreatureType.Soldier)
+                    if (type == CreatureType.Soldier || type == CreatureType.Undead)
                     {
                         armR.localRotation = Quaternion.Euler(-90f + aimPitch, 0, 0);
                         armL.localRotation = Quaternion.Euler(-70f + aimPitch, 0, 15f);
@@ -249,7 +249,19 @@ public static class CreatureBuilder
             if (!soldier && !undead) for (int i = -1; i <= 1; i++) ConeP(arm, new Vector3(i * .07f, -.88f, .05f), new Vector3(180, 0, 0), .03f, .22f, mBone);
         }
         if (soldier) Prim(Cube, r.armR, new Vector3(0, -.8f, 0), new Vector3(.12f, .85f, .16f), mMetal);   // rifle along the arm
-    }
+        if (undead)                                                                                          // minigun: housing, ammo drum, ring plates and six barrels
+        {
+            Prim(Cube, r.armR, new Vector3(0, -.62f, 0), new Vector3(.3f, .55f, .3f), mMetal);
+            Prim(S, r.armR, new Vector3(.02f, -.55f, -.3f), new Vector3(.4f, .4f, .4f), mDark);
+            foreach (float py in new[] { -.92f, -1.4f }) Prim(PrimitiveType.Cylinder, r.armR, new Vector3(0, py, 0), new Vector3(.3f, .02f, .3f), mMetal);
+            for (int i = 0; i < 6; i++)
+            {
+                float a = i * Mathf.PI / 3f;
+                Prim(PrimitiveType.Cylinder, r.armR, new Vector3(Mathf.Cos(a) * .09f, -1.2f, Mathf.Sin(a) * .09f), new Vector3(.045f, .45f, .045f), i % 2 == 0 ? mMetal : mDark);
+            }
+            Prim(PrimitiveType.Cylinder, r.armR, new Vector3(0, -1.2f, 0), new Vector3(.12f, .45f, .12f), mDark);
+            Prim(Cube, r.armL, new Vector3(0, -.8f, .05f), new Vector3(.1f, .1f, .1f), mMetal);
+        }    }
 
     static void Hound(QuakerGame g, CreatureRig r, Transform m, Color skin)
     {

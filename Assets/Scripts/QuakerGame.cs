@@ -58,7 +58,7 @@ public partial class QuakerGame : MonoBehaviour
     bool bot;
     Material baseMat, wallMat, floorMat, ceilMat;
     readonly Dictionary<int, Material> solidCache = new(), glowCache = new();
-    bool autoClear, showcase, shotOnly, gore, goreDone, giveAll, autoFire, shotTaken, armorShow, pauseMenuTest, gunShow, stairBot; int stairView = -1, sbState, closeIdx = -1; float sbStart; int menuShot = -1; int startArmor = -1; int startWeapon = -1; float autoClearAt, showcaseAt;
+    bool autoClear, showcase, shotOnly, gore, goreDone, giveAll, autoFire, shotTaken, armorShow, pauseMenuTest, gunShow, stairBot; int stairView = -1, sbState, closeIdx = -1, nzFrames; float sumMx; float sbStart; int menuShot = -1; int startArmor = -1; int startWeapon = -1; float autoClearAt, showcaseAt;
 
     string playerName = "Player", joinIp = "127.0.0.1";
 
@@ -384,7 +384,7 @@ public partial class QuakerGame : MonoBehaviour
     {
         // creature species is derived from the enemy's index and level, so every client builds the same one
         var type = boss ? CreatureType.Boss : UndeadMix((enemies.Count + level) % (level >= 1 ? 4 : 3));
-        float s = boss ? 1.7f : 1f;
+        float s = boss ? 1.7f : type == CreatureType.Undead ? 1.6f : 1f;
         var g = new GameObject(boss ? "Boss" : type.ToString());
         g.transform.SetParent(levelRoot.transform);
         g.transform.position = p + Vector3.up * 1.1f * s;
@@ -406,7 +406,7 @@ public partial class QuakerGame : MonoBehaviour
         var rig = CreatureBuilder.Build(this, type, g.transform, skin, s);
 
         var e = g.AddComponent<Enemy>();
-        e.game = this; e.rig = rig; e.boss = boss; e.yOff = 1.1f * s; e.home = g.transform.position; e.netPos = e.home;
+        e.game = this; e.rig = rig; e.boss = boss; e.yOff = 1.1f * s; e.scale = s; e.home = g.transform.position; e.netPos = e.home;
         float hpMul = QuakerLevels.HpMul(difficulty);
         float spd = type == CreatureType.Hound ? 1.35f : type == CreatureType.Floater ? 0.85f : type == CreatureType.Undead ? 0.8f : 1f;
         e.hp = Mathf.RoundToInt((boss ? QuakerLevels.BossHp(level) : QuakerLevels.EnemyHp(level)) * hpMul * HpScale * (type == CreatureType.Hound ? 0.7f : type == CreatureType.Undead ? 1.5f : 1f));
@@ -414,7 +414,8 @@ public partial class QuakerGame : MonoBehaviour
         float dm = QuakerLevels.DamageMul(difficulty) * (boss ? 1.8f : 1f);
         e.dmgMin = Mathf.Max(1, Mathf.RoundToInt(QuakerLevels.DmgMin(level) * dm));
         e.dmgMax = Mathf.Max(e.dmgMin + 1, Mathf.RoundToInt(QuakerLevels.DmgMax(level) * dm));
-        e.radius = boss ? 0.9f : 0.5f; e.reach = boss ? 3.4f : type == CreatureType.Hound ? 2.4f : 2.2f;
+        e.radius = boss ? 0.9f : type == CreatureType.Undead ? 0.85f : 0.5f; e.reach = boss ? 3.4f : type == CreatureType.Hound ? 2.4f : 2.2f;
+        if (type == CreatureType.Undead) { e.ranged = true; e.hp = Mathf.RoundToInt(e.hp * 1.6f); e.gunMin = Mathf.Max(1, Mathf.RoundToInt(e.dmgMin * .3f)); e.gunMax = Mathf.Max(e.gunMin + 1, Mathf.RoundToInt(e.dmgMax * .38f)); }
         enemies.Add(e);
     }
 
@@ -487,7 +488,7 @@ public partial class QuakerGame : MonoBehaviour
             for (int i = 0; i < types.Length; i++)
             {
                 var g = new GameObject(types[i].ToString());
-                float sc = types[i] == CreatureType.Boss ? 1.7f : 1f;
+                float sc = types[i] == CreatureType.Boss ? 1.7f : types[i] == CreatureType.Undead ? 1.6f : 1f;
                 g.transform.position = o + new Vector3((i - 2.5f) * 3.6f, 1.1f * sc, 8);
                 g.transform.rotation = Quaternion.Euler(0, 180 + (i - 2) * -12f, 0);
                 CreatureBuilder.Build(this, types[i], g.transform, skins[i], sc); showObjs.Add(g);
@@ -499,7 +500,7 @@ public partial class QuakerGame : MonoBehaviour
                     ArmorModels.Build(this, t, ag.transform).localScale = Vector3.one * 1.5f;
                 }
             if (gunShow) for (int k = 0; k < Weapons.Count; k++) SpawnWeaponPickup(o + new Vector3((k - 2.5f) * 1.9f, 0, 4f), k);
-            Teleport(closeIdx >= 0 ? o + new Vector3((closeIdx - 2.5f) * 3.6f, 1.5f, 5.2f) : o + new Vector3(0, 1.4f, -1)); yaw = 0; pitch = (armorShow || gunShow) ? 8 : 4;
+            Teleport(closeIdx >= 0 ? o + new Vector3((closeIdx - 2.5f) * 3.6f, 1.7f, 3.4f) : o + new Vector3(0, 1.4f, -1)); yaw = 0; pitch = (armorShow || gunShow) ? 8 : 4;
         }
         else if (gore && !goreDone && Time.time > showcaseAt - 2.2f)
         {
@@ -576,11 +577,12 @@ public partial class QuakerGame : MonoBehaviour
             hx = Input.GetAxisRaw("Horizontal"); vz = Input.GetAxisRaw("Vertical");
             sprint = Input.GetKey(KeyCode.LeftShift); jump = Input.GetKeyDown(KeyCode.Space);
             fire = Input.GetMouseButton(0);
-            if (bot) { mx = 1.5f; my = 0; hx = 0; vz = 1; fire = true; jump = false; }
+            if (bot) { mx = 1.5f / QuakerSettings.sens * 2.2f * .5f; my = 0; hx = 0; vz = 1; fire = true; jump = false; }
         }
         if (stairsOn && (stairBot || stairView >= 0)) StairTestTick(ps, ref hx, ref vz, ref fire, ref mx, ref my);
-        yaw += mx * 2.2f;
-        pitch = Mathf.Clamp(pitch - my * 2.2f, -85, 85);
+        mx = Mathf.Clamp(mx, -4f, 4f); my = Mathf.Clamp(my, -4f, 4f);          // ignore wild spikes in mouse movement
+        yaw += mx * QuakerSettings.sens;
+        pitch = Mathf.Clamp(pitch - my * QuakerSettings.sens, -85, 85);
         cc.transform.rotation = Quaternion.Euler(0, yaw, 0);
         cam.localRotation = Quaternion.Euler(pitch, 0, 0);
         cam.localPosition = Vector3.Lerp(cam.localPosition, new Vector3(0, ps.alive ? 0.7f : -0.7f, 0), Time.deltaTime * 6);

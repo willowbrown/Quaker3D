@@ -1,10 +1,10 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 // Player settings (saved between runs).
 public static class QuakerSettings
 {
-    public static float master = .8f, effects = 1f, fov = 80f;
+    public static float master = .8f, effects = 1f, fov = 80f, sens = .7f;
     public static bool fullscreen, vsync;
     public static int quality = -1, resW, resH;
     static List<Vector2Int> resList;
@@ -26,7 +26,7 @@ public static class QuakerSettings
 
     public static void Load()
     {
-        master = PlayerPrefs.GetFloat("q_master", .8f); effects = PlayerPrefs.GetFloat("q_fx", 1f); fov = PlayerPrefs.GetFloat("q_fov", 80f);
+        master = PlayerPrefs.GetFloat("q_master", .8f); effects = PlayerPrefs.GetFloat("q_fx", 1f); fov = PlayerPrefs.GetFloat("q_fov", 80f); sens = PlayerPrefs.GetFloat("q_sens2", .7f);
         vsync = PlayerPrefs.GetInt("q_vsync", 0) == 1; fullscreen = Screen.fullScreen;
         quality = QualitySettings.GetQualityLevel();
         AudioListener.volume = master;
@@ -47,7 +47,7 @@ public static class QuakerSettings
 
     public static void Save()
     {
-        PlayerPrefs.SetFloat("q_master", master); PlayerPrefs.SetFloat("q_fx", effects); PlayerPrefs.SetFloat("q_fov", fov);
+        PlayerPrefs.SetFloat("q_master", master); PlayerPrefs.SetFloat("q_fx", effects); PlayerPrefs.SetFloat("q_fov", fov); PlayerPrefs.SetFloat("q_sens2", sens);
         PlayerPrefs.SetInt("q_vsync", vsync ? 1 : 0); PlayerPrefs.SetInt("q_quality", quality);
         if (resW > 0) { PlayerPrefs.SetInt("q_w", resW); PlayerPrefs.SetInt("q_h", resH); PlayerPrefs.SetInt("q_full", fullscreen ? 1 : 0); }
         PlayerPrefs.Save();

@@ -16,7 +16,8 @@ public class Enemy : MonoBehaviour
 {
     public QuakerGame game; public CreatureRig rig; public Vector3 home;
     public int hp = 60; public bool dead, boss;
-    public float speed = 3.5f, radius = 0.5f, reach = 2.2f, yOff = 1.1f;
+    public float speed = 3.5f, radius = 0.5f, reach = 2.2f, yOff = 1.1f, scale = 1f;
+    public bool ranged; public int gunMin = 1, gunMax = 3; int burstLeft; static bool loggedHit; float nextShot, restUntil;
     public int dmgMin = 8, dmgMax = 14;
     public Vector3 netPos; public float netYaw;
     float nextAttack, flash;
@@ -58,6 +59,11 @@ public class Enemy : MonoBehaviour
             see = !Physics.Linecast(transform.position, new Vector3(goal.x, transform.position.y, goal.z), ~0, QueryTriggerInteraction.Ignore);
         if (!see || d > 40 || d < 0.01f) { SnapToFloor(); return; }
         transform.rotation = Quaternion.LookRotation(to.normalized);
+        if (ranged && sameFloor && d < 32f)
+        {
+            Minigun(tgt);
+            if (d < 13f) { SnapToFloor(); return; }              // stands its ground and shoots
+        }
         if (!sameFloor || d > reach)
         {
             Vector3 step = to.normalized * speed * Time.deltaTime;
@@ -70,6 +76,24 @@ public class Enemy : MonoBehaviour
             game.ApplyDamage(tgt.id, Random.Range(dmgMin, dmgMax + 1), -1);
         }
         SnapToFloor();
+    }
+
+    // Undead soldiers: a spin-up, then a long burst from the minigun, then a short rest. Half the rounds find you.
+    void Minigun(PlayerState tgt)
+    {
+        float t = Time.time;
+        if (t < restUntil) return;
+        if (burstLeft <= 0) { burstLeft = 18; nextShot = t + .45f; }
+        if (t < nextShot) return;
+        nextShot = t + .085f; burstLeft--;
+        if (burstLeft <= 0) restUntil = t + 1.3f;
+        Vector3 from = transform.position + Vector3.up * .3f * scale + transform.forward * 1.2f * scale;
+        Vector3 aim = tgt.pos;
+        bool hit = Random.value < .5f;
+        Vector3 to = hit ? aim : aim + Random.insideUnitSphere * 1.8f;
+        if (Physics.Linecast(from, aim, out var h, ~0, QueryTriggerInteraction.Ignore) && h.collider.GetComponentInParent<PlayerAvatar>() == null && h.collider.GetComponentInParent<Enemy>() == null) { to = h.point; hit = false; }
+        game.BroadcastShot(-1, from, to, hit, 2);
+        if (hit) { game.ApplyDamage(tgt.id, Random.Range(gunMin, gunMax + 1), -1); if (!loggedHit) { loggedHit = true; Debug.Log($"[Quaker] minigun hit, player health {tgt.health}"); } }
     }
 
     // follow the floor: up and down the stairs, otherwise stay on the floor you are on
