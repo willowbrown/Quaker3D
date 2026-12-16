@@ -138,6 +138,7 @@ public static class QuakerLevels
         }
 
         if (pvp || level >= 4) { if (hasStairs) upFlame = true; else Put(rooms[rng.Next(n)], '6'); }      // the flamethrower, from level 5
+        Put(rooms[rng.Next(n)], '7');                                                                   // the chainsaw, on every map
         int maxT = 0;
         if (!pvp) for (int k = 0; k < 6; k++) if (level >= k * 2) maxT = k;
         if (pvp) maxT = 5;

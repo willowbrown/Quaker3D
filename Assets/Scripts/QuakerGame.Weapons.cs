@@ -51,13 +51,13 @@ public partial class QuakerGame
     {
         if (!players.TryGetValue(id, out var p) || w < 0 || w >= Weapons.Count) return;
         var def = Weapons.All[w];
-        if (!p.alive || phase != Phase.Playing || ((p.owned >> w) & 1) == 0 || p.ammos[w] <= 0) return;
+        if (!p.alive || phase != Phase.Playing || ((p.owned >> w) & 1) == 0 || (p.ammos[w] <= 0 && def.kind != 4)) return;
         if (Time.time - p.lastFire < def.rate * 0.85f || dir.sqrMagnitude < 0.5f) return;
-        dir.Normalize(); p.lastFire = Time.time; p.ammos[w]--;
+        dir.Normalize(); p.lastFire = Time.time; if (def.kind != 4) p.ammos[w]--;
 
         Physics.SyncTransforms();
         Vector3 from = p.pos + Vector3.up * 0.7f;
-        if (def.kind == 3) { FlameBlast(p, from, dir, def, w); return; }
+        if (def.kind == 3 || def.kind == 4) { ConeBlast(p, from, dir, def, w); return; }
         for (int i = 0; i < def.pellets; i++) FireRay(p, from, Spread(dir, def.spread), def, w);
     }
 
@@ -91,7 +91,7 @@ public partial class QuakerGame
     }
 
     // The flamethrower: everything inside a narrow cone in front of you, with a clear line of sight, takes a tick of fire damage.
-    void FlameBlast(PlayerState p, Vector3 from, Vector3 dir, WeaponDef def, int w)
+    void ConeBlast(PlayerState p, Vector3 from, Vector3 dir, WeaponDef def, int w)
     {
         float range = def.splashRadius; bool any = false;
         if (Physics.Raycast(from, dir, out var wall, range, ~0, QueryTriggerInteraction.Ignore) && wall.collider.GetComponentInParent<Enemy>() == null && wall.collider.GetComponentInParent<PlayerAvatar>() == null) range = wall.distance;
@@ -100,7 +100,7 @@ public partial class QuakerGame
             Vector3 v = target - from; dist = Vector3.Dot(v, dir);
             if (dist < 0f || dist > range + 1f) return false;
             float side = (v - dir * dist).magnitude;
-            return side < .9f + dist * .2f;
+            return side < (def.kind == 4 ? .75f : .9f + dist * .2f);
         }
         bool Clear(Vector3 target)
         {
@@ -141,7 +141,7 @@ public partial class QuakerGame
     void GiveWeapon(PlayerState p, int w)
     {
         p.owned |= (byte)(1 << w);
-        p.ammos[w] = Mathf.Min(Weapons.All[w].maxAmmo, p.ammos[w] + Mathf.Max(Weapons.All[w].pickupAmmo, 10));
+        p.ammos[w] = Mathf.Min(Weapons.All[w].maxAmmo, p.ammos[w] + Mathf.Max(Weapons.All[w].pickupAmmo, Weapons.All[w].kind == 4 ? 1 : 10));
     }
 
     void GiveAmmoBox(PlayerState p)
@@ -184,7 +184,7 @@ public partial class QuakerGame
         g.transform.SetParent(levelRoot.transform);
         g.transform.position = pos + Vector3.up * 1.05f;
         var model = WeaponModels.Build(this, w, g.transform);
-        float[] cz = { .16f, .36f, .4f, .3f, .25f, .4f, .4f };
+        float[] cz = { .16f, .36f, .4f, .3f, .25f, .4f, .4f, .3f };
         model.localScale = Vector3.one * 1.9f; model.localPosition = new Vector3(0, 0, -cz[w] * 1.9f);
         // glowing ring on the floor and a coloured light so the gun stands out in the dark
         var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder); DestroyImmediate(ring.GetComponent<Collider>());
@@ -197,6 +197,14 @@ public partial class QuakerGame
     }
 
     // ---------------------------------------------------------------- effects
+    float lastSawSfx;
+    void SpawnSawFx(Vector3 from, Vector3 to, bool hit, int shooter)
+    {
+        if (Time.time - lastSawSfx > .09f) { lastSawSfx = Time.time; Sfx.Play(Sfx.Chainsaw, from, hit ? 1f : .6f); }
+        Vector3 d = to - from; if (d.sqrMagnitude < .01f) return; d.Normalize();
+        if (hit) BloodBurst(to, -d, 34, 6f);
+        else { EnsureFlameJet(); for (int i = 0; i < 3; i++) { var ep = new ParticleSystem.EmitParams(); ep.position = to; ep.velocity = (-d + Random.insideUnitSphere * .8f) * Random.Range(2f, 5f); ep.startLifetime = Random.Range(.2f, .45f); ep.startSize = .04f; ep.startColor = new Color(1f, .85f, .4f, 1f); flameJet.Emit(ep, 1); } }
+    }
     Material[] flameMats;
     void SpawnFlames(Vector3 from, Vector3 to, int shooter, int w)
     {
@@ -253,6 +261,7 @@ public partial class QuakerGame
         var def = Weapons.All[Mathf.Clamp(w, 0, Weapons.Count - 1)];
         Vector3 d = to - from; float len = d.magnitude; if (len < 0.01f) return;
         if (def.kind == 3) { SpawnFlames(from, to, shooter, w); return; }
+        if (def.kind == 4) { SpawnSawFx(from, to, hit, shooter); return; }
         Sfx.Play(Sfx.Shot0 + Mathf.Clamp(w, 0, Weapons.Count - 1), from);
         if (def.kind == 1) Sfx.Play(Sfx.Explosion, to);
         // shots leave the end of the barrel: your own gun model, or the rifle of the soldier who fired

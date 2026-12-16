@@ -124,7 +124,7 @@ public partial class QuakerGame : MonoBehaviour
         players[0] = new PlayerState { id = 0, name = CleanName(playerName) };
         StartWorld();
         Respawn(players[0]);
-        if (giveAll) { players[0].owned = 127; for (int k = 0; k < Weapons.Count; k++) players[0].ammos[k] = Weapons.All[k].maxAmmo; lastOwned = 127; }
+        if (giveAll) { players[0].owned = 255; for (int k = 0; k < Weapons.Count; k++) players[0].ammos[k] = Weapons.All[k].maxAmmo; lastOwned = 255; }
         if (startArmor >= 0) { players[0].armorTier = Mathf.Clamp(startArmor, 0, Armors.Count - 1); players[0].armor = Armors.All[players[0].armorTier].points; }
         if (startWeapon >= 0) SelectWeapon(Mathf.Clamp(startWeapon, 0, Weapons.Count - 1));
     }
@@ -259,7 +259,7 @@ public partial class QuakerGame : MonoBehaviour
                     else if (c == 'E' && mode == GameMode.Coop) SpawnEnemy(p, false);
                     else if (c == 'B' && mode == GameMode.Coop) SpawnEnemy(p, true);
                     else if (c == 'H' || c == 'A') SpawnPickup(p, c == 'H');
-                    else if (c >= '1' && c <= '6') SpawnWeaponPickup(p, c - '0');
+                    else if (c >= '1' && c <= '7') SpawnWeaponPickup(p, c - '0');
                     else if (c >= 'a' && c <= 'f') SpawnArmorPickup(p, c - 'a');
                 }
         }
@@ -609,7 +609,7 @@ public partial class QuakerGame : MonoBehaviour
         WeaponInput(ps);
         if (gun) gun.SetVisible(ps.alive);
         var wd = Weapons.All[cur];
-        if (fire && Time.time >= nextFire && ps.ammos[cur] > 0 && ps.alive && phase == Phase.Playing)
+        if (fire && Time.time >= nextFire && (ps.ammos[cur] > 0 || Weapons.All[cur].kind == 4) && ps.alive && phase == Phase.Playing)
         {
             nextFire = Time.time + wd.rate; flash = Mathf.Max(flash, wd.kick > 1f ? 1f : .6f);
             if (gun) gun.Kick(wd.kick);

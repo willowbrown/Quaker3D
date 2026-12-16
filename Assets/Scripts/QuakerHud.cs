@@ -77,7 +77,12 @@ public partial class QuakerGame
                 Box(px, 20, 6, 44, 34, new Color(.75f, .12f, .1f)); Box(px, 20, 28, 44, 31, new Color(.4f, .06f, .05f)); Box(px, 28, 34, 36, 40, steel);
                 Tri(px, 32, 40, 60, 11, new Color(1f, .5f, .1f)); Tri(px, 32, 41, 50, 6, new Color(1f, .9f, .4f));
                 break;
-            default:  // rail slug
+            default:  // chainsaw: a loop of chain with teeth
+                Disc(px, 32, 32, 26, new Color(.55f, .56f, .6f)); Disc(px, 32, 32, 19, Color.clear);
+                for (int i = 0; i < 12; i++) { float a = i * Mathf.PI / 6f; Disc(px, 32 + Mathf.Cos(a) * 24f, 32 + Mathf.Sin(a) * 24f, 3.4f, new Color(.95f, .55f, .12f)); }
+                Disc(px, 32, 32, 6, new Color(.95f, .55f, .12f));
+                break;
+            case 99:  // (unused) rail slug
                 Box(px, 29, 6, 35, 56, new Color(.75f, 1f, 1f)); Tri(px, 32, 56, 62, 3, new Color(.75f, 1f, 1f));
                 Box(px, 24, 20, 40, 24, new Color(.2f, .9f, 1f)); Box(px, 24, 34, 40, 38, new Color(.2f, .9f, 1f)); Box(px, 24, 46, 40, 49, new Color(.2f, .9f, 1f));
                 break;
