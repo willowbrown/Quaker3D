@@ -56,7 +56,7 @@ public partial class QuakerGame : MonoBehaviour
     bool bot;
     Material baseMat, wallMat, floorMat;
     readonly Dictionary<int, Material> solidCache = new(), glowCache = new();
-    bool autoClear, showcase, shotOnly; float autoClearAt, showcaseAt;
+    bool autoClear, showcase, shotOnly, gore, goreDone; float autoClearAt, showcaseAt;
 
     string playerName = "Player", joinIp = "127.0.0.1";
 
@@ -79,6 +79,7 @@ public partial class QuakerGame : MonoBehaviour
             else if (s == "-bot") bot = true;
             else if (s == "-autoclear") autoClear = true;
             else if (s == "-showcase") showcase = true;
+            else if (s == "-gore") { showcase = true; gore = true; }
             else if (s == "-shot") { showcase = true; shotOnly = true; }
             else if (s == "-level" && i + 1 < a.Length) int.TryParse(a[i + 1], out startLevel);
             else if (s == "-difficulty" && i + 1 < a.Length)
@@ -302,17 +303,19 @@ public partial class QuakerGame : MonoBehaviour
         enemies.Add(e);
     }
 
-    public void SpawnGibs(Vector3 pos, Color c)
+    public void SpawnGibs(Vector3 pos, Color c, float mult = 1f)
     {
         var m = Solid(c);
-        for (int i = 0; i < 10; i++)
+        BloodBurst(pos, Vector3.up, Mathf.RoundToInt(55 * mult), 7f * Mathf.Sqrt(mult));
+        BloodPool(pos, mult);
+        for (int i = 0; i < Mathf.RoundToInt(16 * mult); i++)
         {
             var gb = GameObject.CreatePrimitive(i % 3 == 0 ? PrimitiveType.Sphere : PrimitiveType.Cube);
             Destroy(gb.GetComponent<Collider>());
             gb.transform.position = pos + Random.insideUnitSphere * .5f;
             gb.transform.localScale = Vector3.one * Random.Range(.15f, .35f);
             gb.GetComponent<Renderer>().sharedMaterial = i % 4 == 0 ? Glow(new Color(.9f, .1f, .05f)) : m;
-            gb.AddComponent<Gib>();
+            gb.AddComponent<Gib>().dripsBlood = i % 2 == 0;
         }
     }
     void SpawnPickup(Vector3 p, bool hp)
@@ -350,6 +353,17 @@ public partial class QuakerGame : MonoBehaviour
                 CreatureBuilder.Build(this, types[i], g.transform, skins[i], sc);
             }
             Teleport(o + new Vector3(0, 1.4f, -1)); yaw = 0; pitch = 4;
+        }
+        else if (gore && !goreDone && Time.time > showcaseAt - 2.2f)
+        {
+            goreDone = true;
+            Vector3 o = new Vector3(-80, 0, 0);
+            for (int i = 0; i < 5; i++)
+            {
+                Vector3 c = o + new Vector3((i - 2) * 4.2f, 1.1f, 8);
+                if (i == 1 || i == 3) { SpawnGibs(c, Color.HSVToRGB(.02f, .75f, .7f), i == 3 ? 2.2f : 1f); }
+                else BloodBurst(c, new Vector3(0, .1f, 1), 30, 6f);
+            }
         }
         else if (Time.time > showcaseAt && Time.time < showcaseAt + 0.5f && !System.IO.File.Exists("showcase.png")) ScreenCapture.CaptureScreenshot("F:/source/repos/q3d_showcase.png");
         else if (Time.time > showcaseAt + 2f) Application.Quit();
@@ -568,6 +582,7 @@ public partial class QuakerGame : MonoBehaviour
         s.transform.position = to; s.transform.localScale = Vector3.one * (hit ? .3f : .14f);
         s.GetComponent<Renderer>().material = Mat(hit ? new Color(.9f, .1f, .05f) : new Color(.6f, .6f, .6f));
         Destroy(s, hit ? .18f : 1.5f);
+        if (hit) BloodBurst(to, d / len, 16, 5f);
     }
 
     public Color AvatarColor(int id)
@@ -577,5 +592,7 @@ public partial class QuakerGame : MonoBehaviour
         return cols[id % cols.Length];
     }
 }
+
+
 
 

@@ -307,7 +307,7 @@ public partial class QuakerGame
             if (i >= enemies.Count) continue;
             var e = enemies[i]; e.netPos = pos; e.netYaw = yw;
             if (e.dead && alive) { e.dead = false; e.transform.position = pos; e.gameObject.SetActive(true); }
-            else if (!e.dead && !alive) { e.dead = true; SpawnGibs(e.transform.position, e.rig.gibColor); e.gameObject.SetActive(false); }
+            else if (!e.dead && !alive) { e.dead = true; SpawnGibs(e.transform.position, e.rig.gibColor, e.boss ? 2.2f : 1f); e.gameObject.SetActive(false); }
         }
         int pn = r.ReadByte();
         for (int i = 0; i < pn; i++) { bool on = r.ReadBoolean(); if (i < pickups.Count) pickups[i].gameObject.SetActive(on); }
@@ -333,4 +333,5 @@ public partial class QuakerGame
         }
     }
 }
+
 

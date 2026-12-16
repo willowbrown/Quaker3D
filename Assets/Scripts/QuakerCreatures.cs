@@ -288,14 +288,20 @@ public static class CreatureBuilder
 // Quick chunks that fly out when a creature dies.
 public class Gib : MonoBehaviour
 {
-    Vector3 vel; float rotSpeed; Vector3 axis;
-    void Start() { vel = new Vector3(Random.Range(-4f, 4f), Random.Range(3f, 8f), Random.Range(-4f, 4f)); axis = Random.onUnitSphere; rotSpeed = Random.Range(200f, 700f); Destroy(gameObject, 2.5f); }
+    public bool dripsBlood;
+    Vector3 vel; float rotSpeed; Vector3 axis; float drip; bool landed;
+    void Start() { vel = new Vector3(Random.Range(-4f, 4f), Random.Range(3f, 8f), Random.Range(-4f, 4f)); axis = Random.onUnitSphere; rotSpeed = Random.Range(200f, 700f); Destroy(gameObject, 3f); }
     void Update()
     {
         vel.y -= 20f * Time.deltaTime;
         transform.position += vel * Time.deltaTime;
-        if (transform.position.y < 0.15f) { var p = transform.position; p.y = 0.15f; transform.position = p; vel = new Vector3(vel.x * .3f, 0, vel.z * .3f); rotSpeed *= .5f; }
+        if (dripsBlood && !landed && QuakerGame.Instance && (drip -= Time.deltaTime) <= 0) { drip = .07f; QuakerGame.Instance.BloodBurst(transform.position, Vector3.down, 1, 1.2f); }
+        if (transform.position.y < 0.15f)
+        {
+            var p = transform.position; p.y = 0.15f; transform.position = p;
+            vel = new Vector3(vel.x * .3f, 0, vel.z * .3f); rotSpeed *= .5f;
+            if (!landed && QuakerGame.Instance) { landed = true; QuakerGame.Instance.Splat(new Vector3(p.x, 0, p.z), Vector3.up, Random.Range(.5f, 1.1f), 30f); }
+        }
         transform.Rotate(axis, rotSpeed * Time.deltaTime);
     }
 }
-

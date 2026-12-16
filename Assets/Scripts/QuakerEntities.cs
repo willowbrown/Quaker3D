@@ -64,7 +64,7 @@ public class Enemy : MonoBehaviour
     {
         if (dead) return;
         hp -= dmg; rig.SetFlash(true); flash = .1f;
-        if (hp <= 0) { dead = true; game.SpawnGibs(transform.position, rig.gibColor); gameObject.SetActive(false); game.EnemyKilled(killer); }
+        if (hp <= 0) { dead = true; game.SpawnGibs(transform.position, rig.gibColor, boss ? 2.2f : 1f); gameObject.SetActive(false); game.EnemyKilled(killer); }
     }
 }
 
@@ -73,5 +73,6 @@ public class Pickup : MonoBehaviour
     public bool isHealth; public float respawnAt;
     void Update() { transform.Rotate(0, 90 * Time.deltaTime, 0); }
 }
+
 
 
