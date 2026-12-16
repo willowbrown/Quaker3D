@@ -24,7 +24,7 @@ public class PlayerState
     public int id; public string name = "Player";
     public Vector3 pos; public float yaw, pitch;
     public int health = 100, kills, deaths;
-    public int[] ammos = new int[Weapons.Count]; public byte owned;
+    public int[] ammos = new int[Weapons.Count]; public ushort owned;
     public int armor, armorTier = -1;
     public bool alive = true;
     public byte spawnSeq;
@@ -126,7 +126,7 @@ public partial class QuakerGame : MonoBehaviour
         players[0] = new PlayerState { id = 0, name = CleanName(playerName) };
         StartWorld();
         Respawn(players[0]);
-        if (giveAll) { players[0].owned = 255; for (int k = 0; k < Weapons.Count; k++) players[0].ammos[k] = Weapons.All[k].maxAmmo; lastOwned = 255; }
+        if (giveAll) { players[0].owned = 1023; for (int k = 0; k < Weapons.Count; k++) players[0].ammos[k] = Weapons.All[k].maxAmmo; lastOwned = 1023; }
         if (startArmor >= 0) { players[0].armorTier = Mathf.Clamp(startArmor, 0, Armors.Count - 1); players[0].armor = Armors.All[players[0].armorTier].points; }
         if (startWeapon >= 0) SelectWeapon(Mathf.Clamp(startWeapon, 0, Weapons.Count - 1));
     }
@@ -261,7 +261,7 @@ public partial class QuakerGame : MonoBehaviour
                     else if (c == 'E' && mode == GameMode.Coop) SpawnEnemy(p, false);
                     else if (c == 'B' && mode == GameMode.Coop) SpawnEnemy(p, true);
                     else if (c == 'H' || c == 'A') SpawnPickup(p, c == 'H');
-                    else if (c >= '1' && c <= '7') SpawnWeaponPickup(p, c - '0');
+                    else if (c >= '1' && c <= '9') SpawnWeaponPickup(p, c - '0');
                     else if (c >= 'a' && c <= 'f') SpawnArmorPickup(p, c - 'a');
                 }
         }

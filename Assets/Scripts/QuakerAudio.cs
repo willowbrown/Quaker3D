@@ -57,7 +57,7 @@ public static class QuakerSettings
 // Sound effects, synthesised in code (no audio files).
 public static class Sfx
 {
-    public const int Shot0 = 0, Explosion = 6, Hurt = 7, Death = 8, Pickup = 9, Flame = 10, Chainsaw = 11, Count = 12;
+    public const int Shot0 = 0, Explosion = 6, Hurt = 7, Death = 8, Pickup = 9, Flame = 10, Chainsaw = 11, Minigun = 12, Zap = 13, Count = 14;
     const int Rate = 22050;
     static AudioClip[] clips;
 
@@ -91,6 +91,8 @@ public static class Sfx
         var n8 = Noise(9, .2f); clips[8] = Gen("death", .55f, t => n8() * 4f * Mathf.Exp(-t * 5) + Saw(Mathf.Lerp(240, 60, t / .55f), t) * Mathf.Exp(-t * 6) * .5f);
         var n10 = Noise(11, .35f); clips[10] = Gen("flame", .25f, t => n10() * 3.2f * Mathf.Min(t * 40f, 1f) * Mathf.Exp(-t * 7f) + Sin(70, t) * Mathf.Exp(-t * 9f) * .4f);
         var n11 = Noise(12, .6f); clips[11] = Gen("saw", .14f, t => (Saw(88, t) * .55f + Saw(176, t) * .25f + n11() * .5f) * Mathf.Min(1f, t * 60f) * Mathf.Exp(-t * 6f));
+        var n12 = Noise(13, .9f); clips[12] = Gen("minigun", .08f, t => n12() * Mathf.Exp(-t * 55) * .85f + Sin(95, t) * Mathf.Exp(-t * 45) * .7f);
+        var n13 = Noise(14, 1f); clips[13] = Gen("zap", .2f, t => n13() * Mathf.Exp(-t * 22) * .8f + Saw(310 + 120 * Mathf.Sin(t * 90f), t) * Mathf.Exp(-t * 11) * .45f + Sin(55, t) * Mathf.Exp(-t * 8) * .4f);
         clips[9] = Gen("pickup", .22f, t => (t < .11f ? Sin(660, t) : Sin(990, t)) * Mathf.Exp(-(t % .11f) * 18) * .5f);
     }
 

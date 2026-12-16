@@ -219,7 +219,7 @@ public partial class QuakerGame
             GUI.color = new Color(0, 0, 0, .55f); GUI.DrawTexture(r, Texture2D.whiteTexture);
             if (k == cur) { GUI.color = Weapons.All[k].color; GUI.DrawTexture(new Rect(r.x, r.y, r.width, 3), Texture2D.whiteTexture); }
             GUI.color = own ? (k == cur ? Color.white : new Color(1, 1, 1, .8f)) : new Color(1, 1, 1, .2f);
-            GUI.Label(new Rect(r.x + 3, r.y + 2, 40 * sc, 22 * sc), (k + 1).ToString(), tag);
+            GUI.Label(new Rect(r.x + 3, r.y + 2, 40 * sc, 22 * sc), ((k + 1) % 10).ToString(), tag);
             if (own) { GUI.color = Weapons.All[k].color; GUI.Label(new Rect(r.x, r.y + 20 * sc, r.width, 20 * sc), (Weapons.All[k].kind == 4 ? "∞" : ps.ammos[k].ToString()), new GUIStyle(tag) { fontSize = Mathf.RoundToInt(11 * sc) }); }
         }
         GUI.color = Color.white;
@@ -229,7 +229,7 @@ public partial class QuakerGame
         string lvl = $"LEVEL {level + 1}/{QuakerLevels.Count}  {QuakerLevels.Names[level]}" + (mode == GameMode.Coop ? $"  [{difficulty}]" : "");
         GUI.Label(new Rect(Screen.width - 760, 10, 740, 40), lvl, new GUIStyle(small) { alignment = TextAnchor.UpperRight, fontSize = 22 });
         string info = role == NetRole.Host ? hostInfo : role == NetRole.Client ? "Connected  |  " + players.Count + " players" : "Solo";
-        GUI.Label(new Rect(20, 46, 900, 30), info + "   [1-8 / wheel] weapons   [M] map   [Tab] scoreboard   [Esc] menu", GUI.skin.label);
+        GUI.Label(new Rect(20, 46, 900, 30), info + "   [1-9, 0 / wheel] weapons   [M] map   [Tab] scoreboard   [Esc] menu", GUI.skin.label);
 
         // name tags
         var c = cam ? cam.GetComponent<Camera>() : null;

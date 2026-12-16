@@ -77,7 +77,15 @@ public partial class QuakerGame
                 Box(px, 20, 6, 44, 34, new Color(.75f, .12f, .1f)); Box(px, 20, 28, 44, 31, new Color(.4f, .06f, .05f)); Box(px, 28, 34, 36, 40, steel);
                 Tri(px, 32, 40, 60, 11, new Color(1f, .5f, .1f)); Tri(px, 32, 41, 50, 6, new Color(1f, .9f, .4f));
                 break;
-            default:  // chainsaw: a loop of chain with teeth
+            case 8:   // belt of minigun rounds
+                foreach (int oy in new[] { 8, 24, 40 }) { Box(px, 10, oy, 54, oy + 12, brass); Box(px, 40, oy, 54, oy + 12, copper); Disc(px, 54, oy + 6, 6, copper, 54); Box(px, 6, oy + 1, 10, oy + 11, new Color(.6f, .6f, .65f)); }
+                break;
+            case 9:   // lightning bolt
+                Disc(px, 32, 32, 26, new Color(.15f, .3f, .6f, .45f));
+                var zz = new[] { new Vector2(40, 58), new Vector2(26, 36), new Vector2(38, 32), new Vector2(22, 6) };
+                for (int s = 0; s < 3; s++) for (int t = 0; t <= 14; t++) { var q = Vector2.Lerp(zz[s], zz[s + 1], t / 14f); Disc(px, q.x, q.y, 4.2f, new Color(.55f, .75f, 1f)); Disc(px, q.x, q.y, 2f, Color.white); }
+                break;
+            case 7:   // chainsaw: a loop of chain with teeth
                 Disc(px, 32, 32, 26, new Color(.55f, .56f, .6f)); Disc(px, 32, 32, 19, Color.clear);
                 for (int i = 0; i < 12; i++) { float a = i * Mathf.PI / 6f; Disc(px, 32 + Mathf.Cos(a) * 24f, 32 + Mathf.Sin(a) * 24f, 3.4f, new Color(.95f, .55f, .12f)); }
                 Disc(px, 32, 32, 6, new Color(.95f, .55f, .12f));

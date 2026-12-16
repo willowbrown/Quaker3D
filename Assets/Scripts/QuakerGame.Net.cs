@@ -288,7 +288,7 @@ public partial class QuakerGame
             int id = r.ReadByte(); string name = r.ReadString(); Vector3 pos = RV(r); float yw = r.ReadSingle(), pt = r.ReadSingle();
             int hp = r.ReadInt16(), kills = r.ReadInt16(), deaths = r.ReadInt16();
             bool alive = r.ReadBoolean(); byte seq = r.ReadByte(); int rin = r.ReadByte();
-            byte owned = r.ReadByte(); var ammos = new int[Weapons.Count]; for (int k = 0; k < Weapons.Count; k++) ammos[k] = r.ReadInt16();
+            ushort owned = r.ReadUInt16(); var ammos = new int[Weapons.Count]; for (int k = 0; k < Weapons.Count; k++) ammos[k] = r.ReadInt16();
             int armor = r.ReadInt16(), armorTier = r.ReadSByte();
             seen.Add(id);
             if (!players.TryGetValue(id, out var p)) { p = new PlayerState { id = id, spawnSeq = seq }; players[id] = p; if (id != localId) p.pos = pos; }

@@ -4,7 +4,7 @@ using UnityEngine;
 public partial class QuakerGame
 {
     int cur;                       // weapon in hand (local only)
-    byte lastOwned = 1;
+    ushort lastOwned = 1;
     GunView gun;
 
     void ResetLoadout(PlayerState p)
@@ -17,7 +17,7 @@ public partial class QuakerGame
     void WeaponInput(PlayerState ps)
     {
         for (int k = 0; k < Weapons.Count; k++)
-            if (Input.GetKeyDown(KeyCode.Alpha1 + k) && ((ps.owned >> k) & 1) != 0) SelectWeapon(k);
+            if (Input.GetKeyDown(k < 9 ? KeyCode.Alpha1 + k : KeyCode.Alpha0) && ((ps.owned >> k) & 1) != 0) SelectWeapon(k);
         float sc = Input.mouseScrollDelta.y;
         if (sc != 0)
         {
@@ -58,6 +58,7 @@ public partial class QuakerGame
         Physics.SyncTransforms();
         Vector3 from = p.pos + Vector3.up * 0.7f;
         if (def.kind == 3 || def.kind == 4) { ConeBlast(p, from, dir, def, w); return; }
+        if (def.kind == 5) { Lightning(p, from, dir, def, w); return; }
         for (int i = 0; i < def.pellets; i++) FireRay(p, from, Spread(dir, def.spread), def, w);
     }
 
@@ -88,6 +89,44 @@ public partial class QuakerGame
         }
         if (def.kind == 1) Explode(to, p.id, def);
         BroadcastShot(p.id, from, to, hit, w);
+    }
+
+    // Lightning: hits the first thing in line, then arcs on to the nearest enemies around it (each arc a little weaker).
+    void Lightning(PlayerState p, Vector3 from, Vector3 dir, WeaponDef def, int w)
+    {
+        Vector3 to = from + dir * 40f; bool hit = false; Enemy firstE = null; int firstP = -1;
+        var hits = Physics.RaycastAll(from, dir, 40f, ~0, QueryTriggerInteraction.Ignore);
+        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+        foreach (var h in hits)
+        {
+            var av = h.collider.GetComponentInParent<PlayerAvatar>();
+            if (av != null) { if (av.id == p.id || mode != GameMode.Pvp) continue; hit = true; to = h.point; firstP = av.id; break; }
+            var e = h.collider.GetComponentInParent<Enemy>();
+            if (e != null) { if (e.dead) continue; hit = true; to = h.point; firstE = e; break; }
+            to = h.point; break;
+        }
+        int dmg = Random.Range(def.dmgMin, def.dmgMax + 1);
+        if (firstE != null) firstE.Damage(dmg, p.id); else if (firstP >= 0) ApplyDamage(firstP, dmg, p.id);
+        BroadcastShot(p.id, from, to, hit, w);
+        if (!hit) return;
+        var used = new System.Collections.Generic.HashSet<Enemy>(); if (firstE != null) used.Add(firstE);
+        Vector3 cur = to;
+        for (int arc = 0; arc < 3; arc++)
+        {
+            Enemy best = null; float bd = def.splashRadius;
+            foreach (var e in enemies.ToArray())
+            {
+                if (e.dead || used.Contains(e)) continue;
+                Vector3 c = e.transform.position + Vector3.up * 1f; float d = Vector3.Distance(cur, c);
+                if (d >= bd) continue;
+                if (!Physics.Linecast(cur, c, out var lh, ~0, QueryTriggerInteraction.Ignore) || lh.collider.GetComponentInParent<Enemy>() == e) { best = e; bd = d; }
+            }
+            if (best == null) break;
+            used.Add(best); Vector3 tp = best.transform.position + Vector3.up * 1f;
+            best.Damage(Mathf.Max(1, Mathf.RoundToInt(dmg * .6f)), p.id);
+            BroadcastShot(-1, cur, tp, true, w);
+            cur = tp;
+        }
     }
 
     // The flamethrower: everything inside a narrow cone in front of you, with a clear line of sight, takes a tick of fire damage.
@@ -140,7 +179,7 @@ public partial class QuakerGame
     // ---------------------------------------------------------------- pickups
     void GiveWeapon(PlayerState p, int w)
     {
-        p.owned |= (byte)(1 << w);
+        p.owned |= (ushort)(1 << w);
         p.ammos[w] = Mathf.Min(Weapons.All[w].maxAmmo, p.ammos[w] + Mathf.Max(Weapons.All[w].pickupAmmo, Weapons.All[w].kind == 4 ? 1 : 10));
     }
 
@@ -184,7 +223,7 @@ public partial class QuakerGame
         g.transform.SetParent(levelRoot.transform);
         g.transform.position = pos + Vector3.up * 1.05f;
         var model = WeaponModels.Build(this, w, g.transform);
-        float[] cz = { .16f, .36f, .4f, .3f, .25f, .4f, .4f, .3f };
+        float[] cz = { .16f, .36f, .4f, .3f, .25f, .4f, .4f, .3f, .45f, .4f };
         model.localScale = Vector3.one * 1.9f; model.localPosition = new Vector3(0, 0, -cz[w] * 1.9f);
         // glowing ring on the floor and a coloured light so the gun stands out in the dark
         var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder); DestroyImmediate(ring.GetComponent<Collider>());
@@ -197,6 +236,38 @@ public partial class QuakerGame
     }
 
     // ---------------------------------------------------------------- effects
+    float lastZapSfx; Material[] zapMats;
+    void SpawnBolt(Vector3 from, Vector3 to, bool hit, int shooter, int w)
+    {
+        if (zapMats == null) zapMats = new[] { Glow(new Color(.35f, .55f, 1f)), Glow(new Color(.9f, .95f, 1f)) };
+        Vector3 start = from;
+        if (shooter >= 0)
+        {
+            start = from + (to - from).normalized * .6f + Vector3.down * .25f;
+            if (shooter == localId && gun != null) start = gun.Muzzle(w);
+            else if (players.TryGetValue(shooter, out var sp) && sp.avatar != null && sp.avatar.rig != null && sp.avatar.rig.armR != null) start = sp.avatar.rig.armR.TransformPoint(new Vector3(0, -1.22f, 0));
+            if (Time.time - lastZapSfx > .12f) { lastZapSfx = Time.time; Sfx.Play(Sfx.Zap, from); }
+        }
+        Vector3 d = to - start; float len = d.magnitude; if (len < .05f) return; Vector3 dir = d / len;
+        int n = Mathf.Clamp(Mathf.RoundToInt(len / 1.1f), 3, 40);
+        Vector3 prev = start;
+        for (int i = 1; i <= n; i++)
+        {
+            Vector3 pt = start + dir * (len * i / n);
+            if (i < n) pt += Vector3.Cross(dir, Random.onUnitSphere).normalized * Random.Range(.05f, .3f);
+            Vector3 seg = pt - prev; float sl = seg.magnitude; if (sl > .001f)
+                for (int layer = 0; layer < 2; layer++)
+                {
+                    var c = GameObject.CreatePrimitive(PrimitiveType.Cube); DestroyImmediate(c.GetComponent<Collider>());
+                    c.transform.position = (prev + pt) / 2; c.transform.rotation = Quaternion.LookRotation(seg);
+                    float th = layer == 0 ? .075f : .025f; c.transform.localScale = new Vector3(th, th, sl);
+                    c.GetComponent<Renderer>().sharedMaterial = zapMats[layer]; c.AddComponent<FxFade>().life = .07f;
+                }
+            prev = pt;
+        }
+        var l = new GameObject("ZapLight").AddComponent<Light>(); l.transform.position = to; l.color = new Color(.5f, .7f, 1f); l.range = 8; l.intensity = 2.5f; Destroy(l.gameObject, .06f);
+        if (hit) BloodBurst(to, dir, 10, 4f);
+    }
     float lastSawSfx;
     void SpawnSawFx(Vector3 from, Vector3 to, bool hit, int shooter)
     {
@@ -262,7 +333,8 @@ public partial class QuakerGame
         Vector3 d = to - from; float len = d.magnitude; if (len < 0.01f) return;
         if (def.kind == 3) { SpawnFlames(from, to, shooter, w); return; }
         if (def.kind == 4) { SpawnSawFx(from, to, hit, shooter); return; }
-        Sfx.Play(Sfx.Shot0 + Mathf.Clamp(w, 0, Weapons.Count - 1), from);
+        if (def.kind == 5) { SpawnBolt(from, to, hit, shooter, w); return; }
+        Sfx.Play(w == 8 ? Sfx.Minigun : Sfx.Shot0 + Mathf.Clamp(w, 0, Weapons.Count - 1), from);
         if (def.kind == 1) Sfx.Play(Sfx.Explosion, to);
         // shots leave the end of the barrel: your own gun model, or the rifle of the soldier who fired
         Vector3 start = from + d / len * 0.6f + Vector3.down * 0.25f;
