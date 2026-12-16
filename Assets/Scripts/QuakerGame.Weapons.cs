@@ -1,0 +1,184 @@
+using UnityEngine;
+
+// Weapon handling: selection, firing rules (host-authoritative), pickups and effects.
+public partial class QuakerGame
+{
+    int cur;                       // weapon in hand (local only)
+    byte lastOwned = 1;
+    GunView gun;
+
+    void ResetLoadout(PlayerState p)
+    {
+        p.owned = 1;
+        for (int i = 0; i < Weapons.Count; i++) p.ammos[i] = 0;
+        p.ammos[0] = 200;
+    }
+
+    void WeaponInput(PlayerState ps)
+    {
+        for (int k = 0; k < Weapons.Count; k++)
+            if (Input.GetKeyDown(KeyCode.Alpha1 + k) && ((ps.owned >> k) & 1) != 0) SelectWeapon(k);
+        float sc = Input.mouseScrollDelta.y;
+        if (sc != 0)
+        {
+            int dir = sc > 0 ? 1 : -1;
+            for (int i = 1; i < Weapons.Count; i++)
+            {
+                int k = ((cur + dir * i) % Weapons.Count + Weapons.Count) % Weapons.Count;
+                if (((ps.owned >> k) & 1) != 0) { SelectWeapon(k); break; }
+            }
+        }
+        if (ps.owned != lastOwned)
+        {
+            int gained = ps.owned & ~lastOwned;
+            for (int k = Weapons.Count - 1; k >= 0; k--) if (((gained >> k) & 1) != 0) { if (k > cur) SelectWeapon(k); break; }
+            lastOwned = ps.owned;
+        }
+        if (((ps.owned >> cur) & 1) == 0) SelectWeapon(0);
+    }
+
+    void SelectWeapon(int k) { cur = k; if (gun) gun.Show(k); }
+
+    // ---------------------------------------------------------------- host: firing
+    static Vector3 Spread(Vector3 dir, float deg)
+    {
+        if (deg <= 0) return dir;
+        Vector2 r = Random.insideUnitCircle * Mathf.Tan(deg * Mathf.Deg2Rad);
+        return (Quaternion.LookRotation(dir) * new Vector3(r.x, r.y, 1)).normalized;
+    }
+
+    void HostFire(int id, Vector3 dir, int w)
+    {
+        if (!players.TryGetValue(id, out var p) || w < 0 || w >= Weapons.Count) return;
+        var def = Weapons.All[w];
+        if (!p.alive || phase != Phase.Playing || ((p.owned >> w) & 1) == 0 || p.ammos[w] <= 0) return;
+        if (Time.time - p.lastFire < def.rate * 0.85f || dir.sqrMagnitude < 0.5f) return;
+        dir.Normalize(); p.lastFire = Time.time; p.ammos[w]--;
+
+        Physics.SyncTransforms();
+        Vector3 from = p.pos + Vector3.up * 0.7f;
+        for (int i = 0; i < def.pellets; i++) FireRay(p, from, Spread(dir, def.spread), def, w);
+    }
+
+    void FireRay(PlayerState p, Vector3 from, Vector3 dir, WeaponDef def, int w)
+    {
+        Vector3 to = from + dir * 120f; bool hit = false;
+        var hits = Physics.RaycastAll(from, dir, 120f, ~0, QueryTriggerInteraction.Ignore);
+        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+        foreach (var h in hits)
+        {
+            int dmg = Random.Range(def.dmgMin, def.dmgMax + 1);
+            var av = h.collider.GetComponentInParent<PlayerAvatar>();
+            if (av != null)
+            {
+                if (av.id == p.id || mode != GameMode.Pvp) continue;
+                hit = true; to = h.point; ApplyDamage(av.id, dmg, p.id);
+                if (def.kind == 2) continue;          // the railgun pierces
+                break;
+            }
+            var e = h.collider.GetComponentInParent<Enemy>();
+            if (e != null)
+            {
+                hit = true; to = h.point; e.Damage(dmg, p.id);
+                if (def.kind == 2) continue;
+                break;
+            }
+            to = h.point; break;                      // a wall
+        }
+        if (def.kind == 1) Explode(to, p.id, def);
+        BroadcastShot(p.id, from, to, hit, w);
+    }
+
+    void Explode(Vector3 pt, int shooter, WeaponDef def)
+    {
+        foreach (var e in enemies.ToArray())
+        {
+            if (e.dead) continue;
+            float d = Vector3.Distance(e.transform.position, pt);
+            if (d < def.splashRadius) e.Damage(Mathf.Max(1, Mathf.RoundToInt(def.splashDmg * (1f - d / def.splashRadius))), shooter);
+        }
+        if (mode == GameMode.Pvp)
+            foreach (var q in new System.Collections.Generic.List<PlayerState>(players.Values))
+            {
+                if (q.id == shooter || !q.alive) continue;
+                float d = Vector3.Distance(q.pos, pt);
+                if (d < def.splashRadius) ApplyDamage(q.id, Mathf.Max(1, Mathf.RoundToInt(def.splashDmg * (1f - d / def.splashRadius))), shooter);
+            }
+    }
+
+    // ---------------------------------------------------------------- pickups
+    void GiveWeapon(PlayerState p, int w)
+    {
+        p.owned |= (byte)(1 << w);
+        p.ammos[w] = Mathf.Min(Weapons.All[w].maxAmmo, p.ammos[w] + Mathf.Max(Weapons.All[w].pickupAmmo, 10));
+    }
+
+    void GiveAmmoBox(PlayerState p)
+    {
+        for (int w = 0; w < Weapons.Count; w++)
+            if (((p.owned >> w) & 1) != 0) p.ammos[w] = Mathf.Min(Weapons.All[w].maxAmmo, p.ammos[w] + Weapons.All[w].boxAmmo);
+    }
+
+    void SpawnWeaponPickup(Vector3 pos, int w)
+    {
+        var g = new GameObject("Pickup " + Weapons.All[w].name);
+        g.transform.SetParent(levelRoot.transform);
+        g.transform.position = pos + Vector3.up * 1.0f;
+        var model = WeaponModels.Build(this, w, g.transform);
+        model.localScale = Vector3.one * 1.7f; model.localPosition = new Vector3(0, 0, -.35f);
+        model.localRotation = Quaternion.Euler(0, 0, 0);
+        var halo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        DestroyImmediate(halo.GetComponent<Collider>());
+        halo.transform.SetParent(g.transform, false); halo.transform.localScale = Vector3.one * .25f;
+        halo.transform.localPosition = new Vector3(0, -.45f, 0);
+        halo.GetComponent<Renderer>().sharedMaterial = Glow(Weapons.All[w].color);
+        var pk = g.AddComponent<Pickup>(); pk.weapon = w;
+        pickups.Add(pk);
+    }
+
+    // ---------------------------------------------------------------- effects
+    public void SpawnShotFx(Vector3 from, Vector3 to, bool hit, int w, int shooter)
+    {
+        var def = Weapons.All[Mathf.Clamp(w, 0, Weapons.Count - 1)];
+        Vector3 d = to - from; float len = d.magnitude; if (len < 0.01f) return;
+        // shots leave the end of the barrel: your own gun model, or the rifle of the soldier who fired
+        Vector3 start = from + d / len * 0.6f + Vector3.down * 0.25f;
+        if (shooter == localId && gun != null) start = gun.Muzzle(w);
+        else if (players.TryGetValue(shooter, out var sp) && sp.avatar != null && sp.avatar.rig != null && sp.avatar.rig.armR != null)
+            start = sp.avatar.rig.armR.TransformPoint(new Vector3(0, -1.22f, 0));
+        Vector3 dd = to - start;
+        var flare = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        DestroyImmediate(flare.GetComponent<Collider>());
+        flare.transform.position = start; flare.transform.localScale = Vector3.one * (def.kind == 1 ? .35f : w == 1 ? .28f : .16f);
+        flare.GetComponent<Renderer>().sharedMaterial = Glow(def.color);
+        var ff = flare.AddComponent<FxFade>(); ff.life = .06f; ff.explode = true;
+        float thick = w == 5 ? .09f : w == 4 ? .07f : w == 3 ? .06f : w == 1 ? .015f : .03f;
+        float life = w == 5 ? .45f : w == 4 ? .1f : w == 3 ? .25f : .07f;
+        var t = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        DestroyImmediate(t.GetComponent<Collider>());
+        t.transform.position = (start + to) / 2; t.transform.rotation = Quaternion.LookRotation(dd);
+        t.transform.localScale = new Vector3(thick, thick, dd.magnitude);
+        t.GetComponent<Renderer>().sharedMaterial = (w == 4 || w == 5) ? Glow(def.color) : Solid(def.color);
+        t.AddComponent<FxFade>().life = life;
+
+        if (def.kind == 1)    // explosion
+        {
+            var s = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            DestroyImmediate(s.GetComponent<Collider>());
+            s.transform.position = to; s.transform.localScale = Vector3.one * def.splashRadius * 1.6f;
+            s.GetComponent<Renderer>().sharedMaterial = Glow(new Color(1f, .55f, .15f));
+            var fx = s.AddComponent<FxFade>(); fx.life = .35f; fx.explode = true;
+            var l = new GameObject("Boom").AddComponent<Light>(); l.transform.position = to; l.color = new Color(1f, .6f, .2f); l.range = 14; l.intensity = 4;
+            Destroy(l.gameObject, .2f);
+        }
+        else
+        {
+            var s = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            DestroyImmediate(s.GetComponent<Collider>());
+            s.transform.position = to; s.transform.localScale = Vector3.one * (hit ? .3f : .14f);
+            s.GetComponent<Renderer>().sharedMaterial = hit ? Solid(new Color(.9f, .1f, .05f)) : (w >= 4 ? Glow(def.color) : Solid(new Color(.6f, .6f, .6f)));
+            Destroy(s, hit ? .18f : (w >= 4 ? .25f : 1.5f));
+        }
+        if (hit) BloodBurst(to, d / len, w == 1 ? 5 : w == 5 ? 30 : w == 3 ? 24 : 16, w == 5 ? 7f : 5f);
+    }
+}

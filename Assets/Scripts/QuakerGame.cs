@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -23,7 +23,8 @@ public class PlayerState
 {
     public int id; public string name = "Player";
     public Vector3 pos; public float yaw, pitch;
-    public int health = 100, ammo = 40, kills, deaths;
+    public int health = 100, kills, deaths;
+    public int[] ammos = new int[Weapons.Count]; public byte owned;
     public bool alive = true;
     public byte spawnSeq;
     public float respawnAt, lastFire, lastSeen, ignoreInputUntil;
@@ -56,7 +57,7 @@ public partial class QuakerGame : MonoBehaviour
     bool bot;
     Material baseMat, wallMat, floorMat;
     readonly Dictionary<int, Material> solidCache = new(), glowCache = new();
-    bool autoClear, showcase, shotOnly, gore, goreDone; float autoClearAt, showcaseAt;
+    bool autoClear, showcase, shotOnly, gore, goreDone, giveAll, autoFire, shotTaken; int startWeapon = -1; float autoClearAt, showcaseAt;
 
     string playerName = "Player", joinIp = "127.0.0.1";
 
@@ -78,6 +79,9 @@ public partial class QuakerGame : MonoBehaviour
             if (s == "-name" && i + 1 < a.Length) playerName = a[i + 1];
             else if (s == "-bot") bot = true;
             else if (s == "-autoclear") autoClear = true;
+            else if (s == "-giveall") giveAll = true;
+            else if (s == "-autofire") autoFire = true;
+            else if (s == "-weapon" && i + 1 < a.Length) int.TryParse(a[i + 1], out startWeapon);
             else if (s == "-showcase") showcase = true;
             else if (s == "-gore") { showcase = true; gore = true; }
             else if (s == "-shot") { showcase = true; shotOnly = true; }
@@ -107,6 +111,8 @@ public partial class QuakerGame : MonoBehaviour
         players[0] = new PlayerState { id = 0, name = CleanName(playerName) };
         StartWorld();
         Respawn(players[0]);
+        if (giveAll) { players[0].owned = 63; for (int k = 0; k < Weapons.Count; k++) players[0].ammos[k] = Weapons.All[k].maxAmmo; lastOwned = 63; }
+        if (startWeapon >= 0) SelectWeapon(Mathf.Clamp(startWeapon, 0, Weapons.Count - 1));
     }
 
     void StartWorld()
@@ -212,6 +218,7 @@ public partial class QuakerGame : MonoBehaviour
                 else if (c == 'E' && mode == GameMode.Coop) SpawnEnemy(p, false);
                 else if (c == 'B' && mode == GameMode.Coop) SpawnEnemy(p, true);
                 else if (c == 'H' || c == 'A') SpawnPickup(p, c == 'H');
+                else if (c >= '1' && c <= '5') SpawnWeaponPickup(p, c - '0');
             }
         if (spawns.Count == 0) spawns.Add(new Vector3(1.5f * Cell, 1.1f, 1.5f * Cell));
 
@@ -242,6 +249,7 @@ public partial class QuakerGame : MonoBehaviour
         foreach (var old in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None))
             if (old != cm) old.gameObject.SetActive(false);
         cam = camGo.transform; cam.SetParent(pl.transform, false); cam.localPosition = new Vector3(0, 0.7f, 0);
+        gun = new GameObject("Gun").AddComponent<GunView>(); gun.Init(this, cam); gun.Show(0);
     }
 
     float HpScale => 1f + 0.35f * (players.Count - 1);      // tougher enemies with more players
@@ -365,7 +373,12 @@ public partial class QuakerGame : MonoBehaviour
                 else BloodBurst(c, new Vector3(0, .1f, 1), 30, 6f);
             }
         }
-        else if (Time.time > showcaseAt && Time.time < showcaseAt + 0.5f && !System.IO.File.Exists("showcase.png")) ScreenCapture.CaptureScreenshot("F:/source/repos/q3d_showcase.png");
+        else if (Time.time > showcaseAt && !shotTaken)
+        {
+            shotTaken = true;
+            if (autoFire) { players[localId].lastFire = -10; if (gun) gun.Kick(Weapons.All[cur].kick); flash = .6f; HostFire(localId, cam.forward, cur); }
+            ScreenCapture.CaptureScreenshot("F:/source/repos/q3d_showcase.png");
+        }
         else if (Time.time > showcaseAt + 2f) Application.Quit();
     }
 
@@ -414,10 +427,14 @@ public partial class QuakerGame : MonoBehaviour
 
         ps.pos = cc.transform.position; ps.yaw = yaw; ps.pitch = pitch;
 
-        if (fire && Time.time >= nextFire && ps.ammo > 0 && phase == Phase.Playing)
+        WeaponInput(ps);
+        if (gun) gun.SetVisible(ps.alive);
+        var wd = Weapons.All[cur];
+        if (fire && Time.time >= nextFire && ps.ammos[cur] > 0 && ps.alive && phase == Phase.Playing)
         {
-            nextFire = Time.time + 0.25f; flash = 1;
-            if (role == NetRole.Client) SendFire(cam.forward); else HostFire(localId, cam.forward);
+            nextFire = Time.time + wd.rate; flash = Mathf.Max(flash, wd.kick > 1f ? 1f : .6f);
+            if (gun) gun.Kick(wd.kick);
+            if (role == NetRole.Client) SendFire(cam.forward, cur); else HostFire(localId, cam.forward, cur);
         }
     }
 
@@ -440,8 +457,9 @@ public partial class QuakerGame : MonoBehaviour
                 foreach (var p in players.Values)
                 {
                     if (!p.alive || (p.pos - pk.transform.position).sqrMagnitude > 2.5f) continue;
-                    if (pk.isHealth) { if (p.health >= 100) continue; p.health = Mathf.Min(100, p.health + 35); }
-                    else p.ammo = Mathf.Min(99, p.ammo + 20);
+                    if (pk.weapon >= 0) GiveWeapon(p, pk.weapon);
+                    else if (pk.isHealth) { if (p.health >= 100) continue; p.health = Mathf.Min(100, p.health + 35); }
+                    else GiveAmmoBox(p);
                     pk.gameObject.SetActive(false); pk.respawnAt = t + 20; break;
                 }
             }
@@ -482,7 +500,10 @@ public partial class QuakerGame : MonoBehaviour
 
     void Respawn(PlayerState p)
     {
-        p.pos = PickSpawn(p.id); p.health = 100; p.ammo = 40; p.alive = true; p.spawnSeq++;
+        p.pos = PickSpawn(p.id); p.health = 100; p.alive = true; p.spawnSeq++;
+        if (p.owned == 0 || mode == GameMode.Pvp) ResetLoadout(p);                   // co-op keeps the weapons you have found
+        else for (int k = 0; k < Weapons.Count; k++)                                // respawning tops every weapon you own back up
+            if (((p.owned >> k) & 1) != 0) p.ammos[k] = Mathf.Max(p.ammos[k], k == 0 ? 200 : Weapons.All[k].pickupAmmo);
         p.ignoreInputUntil = Time.time + 0.5f;
         if (p.id == localId) Teleport(p.pos);
     }
@@ -539,52 +560,7 @@ public partial class QuakerGame : MonoBehaviour
         foreach (var p in players.Values) Respawn(p);
     }
 
-    void HostFire(int id, Vector3 dir)
-    {
-        if (!players.TryGetValue(id, out var p)) return;
-        if (!p.alive || phase != Phase.Playing || Time.time - p.lastFire < 0.2f || p.ammo <= 0) return;
-        if (dir.sqrMagnitude < 0.5f) return;
-        dir.Normalize(); p.lastFire = Time.time; p.ammo--;
-
-        Physics.SyncTransforms();
-        Vector3 from = p.pos + Vector3.up * 0.7f, to = from + dir * 100f; bool hit = false;
-        var hits = Physics.RaycastAll(from, dir, 100f, ~0, QueryTriggerInteraction.Ignore);
-        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
-        foreach (var h in hits)
-        {
-            var av = h.collider.GetComponentInParent<PlayerAvatar>();
-            if (av != null)
-            {
-                if (av.id == id || mode != GameMode.Pvp) continue;
-                to = h.point; hit = true; ApplyDamage(av.id, Random.Range(25, 40), id); break;
-            }
-            var e = h.collider.GetComponentInParent<Enemy>();
-            if (e != null) { to = h.point; hit = true; e.Damage(Random.Range(25, 40), id); break; }
-            to = h.point; break;
-        }
-        BroadcastShot(id, from, to, hit);
-    }
-
     // ---------------------------------------------------------------- effects
-    public void SpawnShotFx(Vector3 from, Vector3 to, bool hit)
-    {
-        Vector3 d = to - from; float len = d.magnitude; if (len < 0.01f) return;
-        Vector3 start = from + d / len * 0.6f + Vector3.down * 0.25f;
-        var t = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        Destroy(t.GetComponent<Collider>());
-        Vector3 dd = to - start;
-        t.transform.position = (start + to) / 2; t.transform.rotation = Quaternion.LookRotation(dd);
-        t.transform.localScale = new Vector3(0.03f, 0.03f, dd.magnitude);
-        t.GetComponent<Renderer>().material = Mat(new Color(1f, .9f, .4f));
-        Destroy(t, 0.07f);
-        var s = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        Destroy(s.GetComponent<Collider>());
-        s.transform.position = to; s.transform.localScale = Vector3.one * (hit ? .3f : .14f);
-        s.GetComponent<Renderer>().material = Mat(hit ? new Color(.9f, .1f, .05f) : new Color(.6f, .6f, .6f));
-        Destroy(s, hit ? .18f : 1.5f);
-        if (hit) BloodBurst(to, d / len, 16, 5f);
-    }
-
     public Color AvatarColor(int id)
     {
         Color[] cols = { new Color(.2f, .5f, 1f), new Color(.2f, .8f, .4f), new Color(1f, .8f, .1f), new Color(.8f, .3f, 1f),

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
@@ -160,7 +160,7 @@ public partial class QuakerGame
                     }
                     break;
                 case Msg.Fire:
-                    if (byEp.TryGetValue(ep, out var q)) { q.lastSeen = Time.time; HostFire(q.id, RV(r)); }
+                    if (byEp.TryGetValue(ep, out var q)) { q.lastSeen = Time.time; Vector3 fd = RV(r); HostFire(q.id, fd, r.ReadByte()); }
                     break;
                 case Msg.Leave:
                     if (byEp.TryGetValue(ep, out var l)) RemovePlayer(l);
@@ -185,8 +185,8 @@ public partial class QuakerGame
                 case Msg.Shot:
                     if (started)
                     {
-                        r.ReadByte(); Vector3 a = RV(r), b = RV(r); bool hit = r.ReadBoolean();
-                        SpawnShotFx(a, b, hit);
+                        int who = r.ReadByte(); Vector3 a = RV(r), b = RV(r); bool hit = r.ReadBoolean(); int wp = r.ReadByte();
+                        SpawnShotFx(a, b, hit, wp, who);
                     }
                     break;
             }
@@ -233,9 +233,10 @@ public partial class QuakerGame
         foreach (var p in players.Values)
         {
             w.Write((byte)p.id); w.Write(p.name); W(w, p.pos); w.Write(p.yaw); w.Write(p.pitch);
-            w.Write((short)p.health); w.Write((short)p.ammo); w.Write((short)p.kills); w.Write((short)p.deaths);
+            w.Write((short)p.health); w.Write((short)p.kills); w.Write((short)p.deaths);
             w.Write(p.alive); w.Write(p.spawnSeq);
             w.Write((byte)Mathf.Clamp(Mathf.CeilToInt(p.respawnAt - t), 0, 99));
+            w.Write(p.owned); for (int i = 0; i < Weapons.Count; i++) w.Write((short)p.ammos[i]);
         }
         w.Write((byte)enemies.Count);
         foreach (var e in enemies) { w.Write(!e.dead); W(w, e.transform.position); w.Write(e.transform.eulerAngles.y); }
@@ -244,18 +245,18 @@ public partial class QuakerGame
         foreach (var p in players.Values) if (p.ep != null) SendTo(p.ep);
     }
 
-    void BroadcastShot(int shooter, Vector3 from, Vector3 to, bool hit)
+    void BroadcastShot(int shooter, Vector3 from, Vector3 to, bool hit, int weapon)
     {
-        SpawnShotFx(from, to, hit);
+        SpawnShotFx(from, to, hit, weapon, shooter);
         if (role != NetRole.Host) return;
-        var w = Begin(Msg.Shot); w.Write((byte)shooter); W(w, from); W(w, to); w.Write(hit);
+        var w = Begin(Msg.Shot); w.Write((byte)shooter); W(w, from); W(w, to); w.Write(hit); w.Write((byte)weapon);
         foreach (var p in players.Values) if (p.ep != null) SendTo(p.ep);
     }
 
     // ---------------------------------------------------------------- client
-    void SendFire(Vector3 dir)
+    void SendFire(Vector3 dir, int weapon)
     {
-        var w = Begin(Msg.Fire); W(w, dir); SendTo(serverEp);
+        var w = Begin(Msg.Fire); W(w, dir); w.Write((byte)weapon); SendTo(serverEp);
     }
 
     void ClientTick()
@@ -283,8 +284,9 @@ public partial class QuakerGame
         for (int i = 0; i < n; i++)
         {
             int id = r.ReadByte(); string name = r.ReadString(); Vector3 pos = RV(r); float yw = r.ReadSingle(), pt = r.ReadSingle();
-            int hp = r.ReadInt16(), ammo = r.ReadInt16(), kills = r.ReadInt16(), deaths = r.ReadInt16();
+            int hp = r.ReadInt16(), kills = r.ReadInt16(), deaths = r.ReadInt16();
             bool alive = r.ReadBoolean(); byte seq = r.ReadByte(); int rin = r.ReadByte();
+            byte owned = r.ReadByte(); var ammos = new int[Weapons.Count]; for (int k = 0; k < Weapons.Count; k++) ammos[k] = r.ReadInt16();
             seen.Add(id);
             if (!players.TryGetValue(id, out var p)) { p = new PlayerState { id = id, spawnSeq = seq }; players[id] = p; if (id != localId) p.pos = pos; }
             if (id == localId)
@@ -293,7 +295,7 @@ public partial class QuakerGame
                 if (seq != p.spawnSeq) { Teleport(pos); p.pos = pos; }
             }
             else { p.pos = pos; p.yaw = yw; p.pitch = pt; }
-            p.name = name; p.health = hp; p.ammo = ammo; p.kills = kills; p.deaths = deaths;
+            p.name = name; p.health = hp; p.owned = owned; p.ammos = ammos; p.kills = kills; p.deaths = deaths;
             p.alive = alive; p.spawnSeq = seq; p.respawnIn = rin;
         }
         List<PlayerState> gone = null;

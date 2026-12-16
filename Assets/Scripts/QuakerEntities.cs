@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 public class PlayerAvatar : MonoBehaviour
 {
@@ -70,7 +70,7 @@ public class Enemy : MonoBehaviour
 
 public class Pickup : MonoBehaviour
 {
-    public bool isHealth; public float respawnAt;
+    public bool isHealth; public float respawnAt; public int weapon = -1;
     void Update() { transform.Rotate(0, 90 * Time.deltaTime, 0); }
 }
 

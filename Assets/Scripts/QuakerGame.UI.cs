@@ -1,4 +1,4 @@
-﻿using System.Linq;
+using System.Linq;
 using UnityEngine;
 
 public partial class QuakerGame
@@ -68,15 +68,25 @@ public partial class QuakerGame
 
         GUI.color = ps.health > 30 ? Color.white : Color.red;
         GUI.Label(new Rect(20, Screen.height - 60, 300, 50), "HEALTH " + ps.health, small);
-        GUI.color = ps.ammo > 0 ? Color.yellow : Color.red;
-        GUI.Label(new Rect(Screen.width - 260, Screen.height - 60, 260, 50), "AMMO " + ps.ammo, small);
+        GUI.color = ps.ammos[cur] > 0 ? Color.yellow : Color.red;
+        GUI.Label(new Rect(Screen.width - 480, Screen.height - 60, 470, 50), Weapons.All[cur].name.ToUpper() + "  " + ps.ammos[cur], new GUIStyle(small) { alignment = TextAnchor.MiddleRight });
+        for (int k = 0; k < Weapons.Count; k++)
+        {
+            var r = new Rect(Screen.width / 2f - Weapons.Count * 25f + k * 50f, Screen.height - 54, 46, 40);
+            bool own = ((ps.owned >> k) & 1) != 0;
+            GUI.color = new Color(0, 0, 0, .55f); GUI.DrawTexture(r, Texture2D.whiteTexture);
+            if (k == cur) { GUI.color = Weapons.All[k].color; GUI.DrawTexture(new Rect(r.x, r.y, r.width, 3), Texture2D.whiteTexture); }
+            GUI.color = own ? (k == cur ? Color.white : new Color(1, 1, 1, .8f)) : new Color(1, 1, 1, .2f);
+            GUI.Label(new Rect(r.x + 3, r.y + 2, 40, 22), (k + 1).ToString(), tag);
+            if (own) { GUI.color = Weapons.All[k].color; GUI.Label(new Rect(r.x, r.y + 20, 46, 20), ps.ammos[k].ToString(), new GUIStyle(tag) { fontSize = 11 }); }
+        }
         GUI.color = Color.white;
         string top = mode == GameMode.Pvp ? $"FRAGS {ps.kills}/{FragLimit}" : $"KILLS {ps.kills}   ENEMIES LEFT {enemies.Count(e => !e.dead)}";
         GUI.Label(new Rect(20, 10, 600, 40), top, small);
         string lvl = $"LEVEL {level + 1}/{QuakerLevels.Count}  {QuakerLevels.Names[level]}" + (mode == GameMode.Coop ? $"  [{difficulty}]" : "");
         GUI.Label(new Rect(Screen.width - 760, 10, 740, 40), lvl, new GUIStyle(small) { alignment = TextAnchor.UpperRight, fontSize = 22 });
         string info = role == NetRole.Host ? hostInfo : role == NetRole.Client ? "Connected  |  " + players.Count + " players" : "Solo";
-        GUI.Label(new Rect(20, 46, 900, 30), info + "   [Tab] scoreboard   [Esc] menu", GUI.skin.label);
+        GUI.Label(new Rect(20, 46, 900, 30), info + "   [1-6 / wheel] weapons   [Tab] scoreboard   [Esc] menu", GUI.skin.label);
 
         // name tags
         var c = cam ? cam.GetComponent<Camera>() : null;

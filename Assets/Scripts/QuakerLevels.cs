@@ -88,6 +88,11 @@ public static class QuakerLevels
         int items = Mathf.Max(1, 2 + level / 3 + (pvp ? 2 : PickupBonus(diff)));
         for (int i = 0; i < items; i++) { Put(rooms[rng.Next(n)], 'H'); Put(rooms[rng.Next(n)], 'A'); }
 
+        // weapon pickups: the shotgun is there from level 1, then a new weapon every two levels; PvP maps have them all
+        int maxW = 0;
+        if (pvp) maxW = 5; else for (int k = 1; k <= 5; k++) if (level >= (k - 1) * 2) maxW = k;
+        for (int k = 1; k <= maxW; k++) Put(rooms[rng.Next(n)], (char)('0' + k));
+
         if (!pvp)
         {
             int baseCount = IsBoss(level) ? 3 + level / 2 : 4 + level;
