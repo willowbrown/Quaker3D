@@ -5,14 +5,14 @@ public class WeaponDef
     public string name; public float rate; public int pellets = 1; public float spread;
     public int dmgMin, dmgMax; public int maxAmmo, pickupAmmo, boxAmmo;
     public Color color; public float kick;
-    public int kind;                         // 0 = bullets, 1 = rocket (splash), 2 = rail (pierces everything)
+    public int kind;                         // 0 = bullets, 1 = rocket (splash), 2 = rail (pierces everything), 3 = flames (short cone)
     public float splashRadius, splashDmg;
 }
 
-// Six weapons, each stronger than the one before. Index = number key - 1.
+// Seven weapons; index = number key - 1. The flamethrower (7) is a short-range cone that burns everything in front of you.
 public static class Weapons
 {
-    public const int Count = 6;
+    public const int Count = 7;
     public static readonly WeaponDef[] All =
     {
         new WeaponDef { name = "Pistol",          rate = .30f,  pellets = 1, spread = 0f,  dmgMin = 25,  dmgMax = 32,  maxAmmo = 400, pickupAmmo = 0,   boxAmmo = 60, kick = .5f,  color = new Color(1f, .9f, .4f) },
@@ -21,6 +21,7 @@ public static class Weapons
         new WeaponDef { name = "Rocket Launcher", rate = .85f,  pellets = 1, spread = 0f,  dmgMin = 120, dmgMax = 150, maxAmmo = 100, pickupAmmo = 40,  boxAmmo = 15, kick = 1.6f, color = new Color(1f, .5f, .1f), kind = 1, splashRadius = 5f, splashDmg = 120 },
         new WeaponDef { name = "Plasma Rifle",    rate = .075f, pellets = 1, spread = 1f,  dmgMin = 24,  dmgMax = 32,  maxAmmo = 999, pickupAmmo = 400, boxAmmo = 150, kick = .35f, color = new Color(.3f, .9f, 1f) },
         new WeaponDef { name = "Railgun",         rate = 1.0f,  pellets = 1, spread = 0f,  dmgMin = 380, dmgMax = 450, maxAmmo = 100, pickupAmmo = 40,  boxAmmo = 15, kick = 2f,   color = new Color(.7f, 1f, 1f), kind = 2 },
+        new WeaponDef { name = "Flamethrower",    rate = .06f,  pellets = 1, spread = 0f,  dmgMin = 10,  dmgMax = 14,  maxAmmo = 600, pickupAmmo = 250, boxAmmo = 120, kick = .12f, color = new Color(1f, .45f, .1f), kind = 3, splashRadius = 13f },
     };
 }
 
@@ -154,7 +155,7 @@ public static class WeaponModels
                 P(Cube, root, new Vector3(0, -.11f, .04f), new Vector3(.07f, .17f, .09f), rub, new Vector3(-10, 0, 0));    // grip
                 P(Cube, root, new Vector3(0, 0, -.1f), new Vector3(.08f, .1f, .18f), gm);                                  // stock
                 break;
-            default: // railgun: twin rails with glowing coils
+            case 5: // railgun: twin rails with glowing coils
                 for (int s = -1; s <= 1; s += 2) P(Cube, root, new Vector3(s * .045f, 0, .42f), new Vector3(.035f, .05f, .9f), gm);
                 P(Cube, root, new Vector3(0, -.01f, 0f), new Vector3(.12f, .14f, .34f), bl);
                 for (int i = 0; i < 6; i++) P(Cyl, root, new Vector3(0, 0, .2f + i * .12f), new Vector3(.13f, .012f, .13f), cyan, new Vector3(90, 0, 0));
@@ -168,9 +169,27 @@ public static class WeaponModels
                 P(Cube, root, new Vector3(0, .075f, .3f), new Vector3(.03f, .03f, .02f), bl);
                 P(Sph, root, new Vector3(0, .02f, -.17f), Vector3.one * .1f, orange);
                 break;
+            default: // flamethrower: long nozzle, two fuel tanks, hose and a lit pilot flame
+                P(Cyl, root, new Vector3(0, .02f, .5f), new Vector3(.06f, .42f, .06f), gm, new Vector3(90, 0, 0));          // barrel
+                P(Cyl, root, new Vector3(0, .02f, .88f), new Vector3(.09f, .06f, .09f), bl, new Vector3(90, 0, 0));          // nozzle flare
+                P(Cyl, root, new Vector3(0, .02f, .95f), new Vector3(.065f, .015f, .065f), orange, new Vector3(90, 0, 0));   // glowing mouth
+                P(Cyl, root, new Vector3(0, .075f, .86f), new Vector3(.012f, .09f, .012f), brass, new Vector3(90, 0, 0));    // pilot tube
+                P(Sph, root, new Vector3(0, .075f, .96f), Vector3.one * .03f, orange);                                       // pilot flame
+                P(Cube, root, new Vector3(0, -.005f, .08f), new Vector3(.1f, .12f, .3f), bl);                                // valve body
+                P(Cyl, root, new Vector3(0, .09f, .08f), new Vector3(.05f, .04f, .05f), brass);                              // valve wheel
+                foreach (float s in new[] { -1f, 1f })
+                {
+                    P(Cyl, root, new Vector3(s * .105f, .05f, .02f), new Vector3(.1f, .22f, .1f), red, new Vector3(90, 0, 0));      // fuel tank
+                    P(Sph, root, new Vector3(s * .105f, .05f, .24f), Vector3.one * .1f, red);
+                    P(Sph, root, new Vector3(s * .105f, .05f, -.2f), Vector3.one * .1f, red);
+                    foreach (float z in new[] { -.08f, .12f }) P(Cyl, root, new Vector3(s * .105f, .05f, z), new Vector3(.108f, .012f, .108f), bl, new Vector3(90, 0, 0));   // straps
+                }
+                P(Cube, root, new Vector3(0, -.1f, .05f), new Vector3(.055f, .17f, .08f), rub, new Vector3(-12, 0, 0));       // grip
+                P(Cube, root, new Vector3(0, -.075f, .38f), new Vector3(.05f, .12f, .06f), wood);                             // front handle
+                P(Cube, root, new Vector3(0, -.055f, .1f), new Vector3(.012f, .012f, .1f), gm);                               // trigger guard
+                break;
         }
-        return root;
-    }
+        return root;    }
 }
 // The weapon you hold: bobs while you walk, kicks back when you fire.
 public class GunView : MonoBehaviour
@@ -190,7 +209,7 @@ public class GunView : MonoBehaviour
     public void Show(int w) { if (w == shown) return; if (shown >= 0) models[shown].gameObject.SetActive(false); shown = w; models[w].gameObject.SetActive(true); kick = .6f; }
     public void Kick(float k) { kick = Mathf.Min(1.5f, kick + k * .5f); }
     // Barrel tip of weapon w in world space (follows the bob and kick of the gun).
-    static readonly float[] Tip = { .36f, .62f, .75f, .86f, .58f, .9f };
+    static readonly float[] Tip = { .36f, .62f, .75f, .86f, .58f, .9f, .95f };
     public Vector3 Muzzle(int w) => transform.TransformPoint(new Vector3(0, .02f, Tip[Mathf.Clamp(w, 0, Tip.Length - 1)]));
 
     public void SetVisible(bool v) { if (shown >= 0) models[shown].gameObject.SetActive(v); }
@@ -218,5 +237,20 @@ public class FxFade : MonoBehaviour
         t += Time.deltaTime; float k = Mathf.Clamp01(t / life);
         if (explode) transform.localScale = s0 * Mathf.Lerp(.3f, 1f, Mathf.Sqrt(k)) * (1f - k * k);
         else transform.localScale = new Vector3(s0.x * (1 - k), s0.y * (1 - k), s0.z);
+    }
+}
+
+// A puff of flame: flies forward, swells, and fades from yellow through orange and red to dark smoke.
+public class FlameBlob : MonoBehaviour
+{
+    public Material[] mats; public Vector3 vel; public float life = .5f, size = 1f; float t; Renderer r;
+    void Start() { r = GetComponent<Renderer>(); }
+    void Update()
+    {
+        t += Time.deltaTime; float k = t / life;
+        if (k >= 1f) { Destroy(gameObject); return; }
+        transform.position += vel * Time.deltaTime; vel *= 1f - Time.deltaTime * 1.5f; vel += Vector3.up * Time.deltaTime * 1.6f;
+        transform.localScale = Vector3.one * Mathf.Lerp(.1f, .6f, Mathf.Sqrt(k)) * size;
+        r.sharedMaterial = mats[Mathf.Min(mats.Length - 1, (int)(k * mats.Length))];
     }
 }

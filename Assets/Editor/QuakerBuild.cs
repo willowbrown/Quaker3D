@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -14,7 +14,7 @@ public static class QuakerBuild
         var gs = AssetDatabase.LoadAssetAtPath<Object>("ProjectSettings/GraphicsSettings.asset");
         var so = new SerializedObject(gs);
         var list = so.FindProperty("m_AlwaysIncludedShaders");
-        foreach (var name in new[] { "Standard", "Unlit/Color", "Unlit/Texture", "Sprites/Default" })
+        foreach (var name in new[] { "Standard", "Unlit/Color", "Unlit/Texture", "Sprites/Default", "Legacy Shaders/Particles/Additive" })
         {
             var sh = Shader.Find(name);
             if (sh == null) { Debug.LogWarning("Shader not found: " + name); continue; }

@@ -57,6 +57,7 @@ public partial class QuakerGame
 
         Physics.SyncTransforms();
         Vector3 from = p.pos + Vector3.up * 0.7f;
+        if (def.kind == 3) { FlameBlast(p, from, dir, def, w); return; }
         for (int i = 0; i < def.pellets; i++) FireRay(p, from, Spread(dir, def.spread), def, w);
     }
 
@@ -87,6 +88,36 @@ public partial class QuakerGame
         }
         if (def.kind == 1) Explode(to, p.id, def);
         BroadcastShot(p.id, from, to, hit, w);
+    }
+
+    // The flamethrower: everything inside a narrow cone in front of you, with a clear line of sight, takes a tick of fire damage.
+    void FlameBlast(PlayerState p, Vector3 from, Vector3 dir, WeaponDef def, int w)
+    {
+        float range = def.splashRadius; bool any = false;
+        if (Physics.Raycast(from, dir, out var wall, range, ~0, QueryTriggerInteraction.Ignore) && wall.collider.GetComponentInParent<Enemy>() == null && wall.collider.GetComponentInParent<PlayerAvatar>() == null) range = wall.distance;
+        bool Reaches(Vector3 target, out float dist)
+        {
+            Vector3 v = target - from; dist = Vector3.Dot(v, dir);
+            if (dist < 0f || dist > range + 1f) return false;
+            float side = (v - dir * dist).magnitude;
+            return side < .9f + dist * .2f;
+        }
+        bool Clear(Vector3 target)
+        {
+            return !Physics.Linecast(from, target, out var h, ~0, QueryTriggerInteraction.Ignore) || h.collider.GetComponentInParent<Enemy>() != null || h.collider.GetComponentInParent<PlayerAvatar>() != null;
+        }
+        foreach (var e in enemies.ToArray())
+        {
+            if (e.dead || !Reaches(e.transform.position, out _) || !Clear(e.transform.position)) continue;
+            e.Damage(Random.Range(def.dmgMin, def.dmgMax + 1), p.id); any = true;
+        }
+        if (mode == GameMode.Pvp)
+            foreach (var q in new System.Collections.Generic.List<PlayerState>(players.Values))
+            {
+                if (q.id == p.id || !q.alive || !Reaches(q.pos, out _) || !Clear(q.pos)) continue;
+                ApplyDamage(q.id, Random.Range(def.dmgMin, def.dmgMax + 1), p.id); any = true;
+            }
+        BroadcastShot(p.id, from, from + dir * range, any, w);
     }
 
     void Explode(Vector3 pt, int shooter, WeaponDef def)
@@ -153,7 +184,7 @@ public partial class QuakerGame
         g.transform.SetParent(levelRoot.transform);
         g.transform.position = pos + Vector3.up * 1.05f;
         var model = WeaponModels.Build(this, w, g.transform);
-        float[] cz = { .16f, .36f, .4f, .3f, .25f, .4f };
+        float[] cz = { .16f, .36f, .4f, .3f, .25f, .4f, .4f };
         model.localScale = Vector3.one * 1.9f; model.localPosition = new Vector3(0, 0, -cz[w] * 1.9f);
         // glowing ring on the floor and a coloured light so the gun stands out in the dark
         var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder); DestroyImmediate(ring.GetComponent<Collider>());
@@ -166,10 +197,36 @@ public partial class QuakerGame
     }
 
     // ---------------------------------------------------------------- effects
+    Material[] flameMats;
+    void SpawnFlames(Vector3 from, Vector3 to, int shooter, int w)
+    {
+        if (flameMats == null) flameMats = new[] { Glow(new Color(1f, .7f, .25f)), Glow(new Color(.95f, .45f, .08f)), Glow(new Color(.7f, .16f, .03f)), Solid(new Color(.1f, .08f, .08f)) };
+        Vector3 d = to - from; float len = d.magnitude; if (len < .1f) return; Vector3 dir = d / len;
+        if (Time.time - lastFlameSfx > .18f) { lastFlameSfx = Time.time; Sfx.Play(Sfx.Flame, from, .7f); }
+        Vector3 start = from + dir * .6f + Vector3.down * .25f;
+        if (shooter == localId && gun != null) start = gun.Muzzle(w);
+        else if (players.TryGetValue(shooter, out var sp) && sp.avatar != null && sp.avatar.rig != null && sp.avatar.rig.armR != null) start = sp.avatar.rig.armR.TransformPoint(new Vector3(0, -1.22f, 0));
+        for (int i = 0; i < 4; i++)
+        {
+            var b = GameObject.CreatePrimitive(PrimitiveType.Sphere); DestroyImmediate(b.GetComponent<Collider>());
+            b.transform.position = start; b.transform.localScale = Vector3.one * .18f;
+            var fb = b.AddComponent<FlameBlob>(); fb.mats = flameMats;
+            float speed = Random.Range(13f, 19f);
+            fb.vel = (dir + Random.insideUnitSphere * .09f).normalized * speed; fb.life = Mathf.Clamp(len / speed * 1.05f, .22f, .85f); fb.size = Random.Range(.9f, 1.5f);
+        }
+        if (Time.time - lastFlameLight > .05f)
+        {
+            lastFlameLight = Time.time;
+            var l = new GameObject("FlameLight").AddComponent<Light>(); l.transform.position = start + dir * Mathf.Min(len, 4f); l.color = new Color(1f, .55f, .2f); l.range = 10; l.intensity = 2.2f; Destroy(l.gameObject, .08f);
+        }
+    }
+    float lastFlameSfx, lastFlameLight;
+
     public void SpawnShotFx(Vector3 from, Vector3 to, bool hit, int w, int shooter)
     {
         var def = Weapons.All[Mathf.Clamp(w, 0, Weapons.Count - 1)];
         Vector3 d = to - from; float len = d.magnitude; if (len < 0.01f) return;
+        if (def.kind == 3) { SpawnFlames(from, to, shooter, w); return; }
         Sfx.Play(Sfx.Shot0 + Mathf.Clamp(w, 0, Weapons.Count - 1), from);
         if (def.kind == 1) Sfx.Play(Sfx.Explosion, to);
         // shots leave the end of the barrel: your own gun model, or the rifle of the soldier who fired

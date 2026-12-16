@@ -167,7 +167,7 @@ public partial class QuakerGame
             bool vs = GUILayout.Toggle(QuakerSettings.vsync, "  Vertical sync", GUILayout.Height(28));
             if (vs != QuakerSettings.vsync) { QuakerSettings.vsync = vs; QualitySettings.vSyncCount = vs ? 1 : 0; }
             GUILayout.Space(6);
-            QuakerSettings.sens = SliderRow("Mouse sensitivity", QuakerSettings.sens, .1f, 2f, "{0:0.00}");
+            QuakerSettings.sens = SliderRow("Mouse sensitivity", QuakerSettings.sens, .3f, 5f, "{0:0.0}");
             float f = SliderRow("Field of view", QuakerSettings.fov, 60, 110, "{0:0}°");
             if (!Mathf.Approximately(f, QuakerSettings.fov)) { QuakerSettings.fov = f; if (cam) { var cc2 = cam.GetComponent<Camera>(); if (cc2) cc2.fieldOfView = f; } }
         }

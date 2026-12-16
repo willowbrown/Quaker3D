@@ -4,7 +4,7 @@ using UnityEngine;
 // Player settings (saved between runs).
 public static class QuakerSettings
 {
-    public static float master = .8f, effects = 1f, fov = 80f, sens = .7f;
+    public static float master = .8f, effects = 1f, fov = 80f, sens = 2.2f;
     public static bool fullscreen, vsync;
     public static int quality = -1, resW, resH;
     static List<Vector2Int> resList;
@@ -26,7 +26,7 @@ public static class QuakerSettings
 
     public static void Load()
     {
-        master = PlayerPrefs.GetFloat("q_master", .8f); effects = PlayerPrefs.GetFloat("q_fx", 1f); fov = PlayerPrefs.GetFloat("q_fov", 80f); sens = PlayerPrefs.GetFloat("q_sens2", .7f);
+        master = PlayerPrefs.GetFloat("q_master", .8f); effects = PlayerPrefs.GetFloat("q_fx", 1f); fov = PlayerPrefs.GetFloat("q_fov", 80f); sens = PlayerPrefs.GetFloat("q_sens3", 2.2f);
         vsync = PlayerPrefs.GetInt("q_vsync", 0) == 1; fullscreen = Screen.fullScreen;
         quality = QualitySettings.GetQualityLevel();
         AudioListener.volume = master;
@@ -47,7 +47,7 @@ public static class QuakerSettings
 
     public static void Save()
     {
-        PlayerPrefs.SetFloat("q_master", master); PlayerPrefs.SetFloat("q_fx", effects); PlayerPrefs.SetFloat("q_fov", fov); PlayerPrefs.SetFloat("q_sens2", sens);
+        PlayerPrefs.SetFloat("q_master", master); PlayerPrefs.SetFloat("q_fx", effects); PlayerPrefs.SetFloat("q_fov", fov); PlayerPrefs.SetFloat("q_sens3", sens);
         PlayerPrefs.SetInt("q_vsync", vsync ? 1 : 0); PlayerPrefs.SetInt("q_quality", quality);
         if (resW > 0) { PlayerPrefs.SetInt("q_w", resW); PlayerPrefs.SetInt("q_h", resH); PlayerPrefs.SetInt("q_full", fullscreen ? 1 : 0); }
         PlayerPrefs.Save();
@@ -57,7 +57,7 @@ public static class QuakerSettings
 // Sound effects, synthesised in code (no audio files).
 public static class Sfx
 {
-    public const int Shot0 = 0, Explosion = 6, Hurt = 7, Death = 8, Pickup = 9, Count = 10;
+    public const int Shot0 = 0, Explosion = 6, Hurt = 7, Death = 8, Pickup = 9, Flame = 10, Count = 11;
     const int Rate = 22050;
     static AudioClip[] clips;
 
@@ -89,6 +89,7 @@ public static class Sfx
         var n6 = Noise(7, .08f); clips[6] = Gen("explosion", 1f, t => n6() * 9f * Mathf.Exp(-t * 3.2f) + Sin(45, t) * Mathf.Exp(-t * 4) * .8f);
         var n7 = Noise(8, 1f); clips[7] = Gen("hurt", .28f, t => Saw(Mathf.Lerp(190, 90, t / .28f), t) * Mathf.Exp(-t * 9) * .6f + n7() * .15f * Mathf.Exp(-t * 20));
         var n8 = Noise(9, .2f); clips[8] = Gen("death", .55f, t => n8() * 4f * Mathf.Exp(-t * 5) + Saw(Mathf.Lerp(240, 60, t / .55f), t) * Mathf.Exp(-t * 6) * .5f);
+        var n10 = Noise(11, .35f); clips[10] = Gen("flame", .25f, t => n10() * 3.2f * Mathf.Min(t * 40f, 1f) * Mathf.Exp(-t * 7f) + Sin(70, t) * Mathf.Exp(-t * 9f) * .4f);
         clips[9] = Gen("pickup", .22f, t => (t < .11f ? Sin(660, t) : Sin(990, t)) * Mathf.Exp(-(t % .11f) * 18) * .5f);
     }
 

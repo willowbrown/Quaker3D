@@ -58,7 +58,7 @@ public partial class QuakerGame : MonoBehaviour
     bool bot;
     Material baseMat, wallMat, floorMat, ceilMat;
     readonly Dictionary<int, Material> solidCache = new(), glowCache = new();
-    bool autoClear, showcase, shotOnly, gore, goreDone, giveAll, autoFire, shotTaken, armorShow, pauseMenuTest, gunShow, stairBot; int stairView = -1, sbState, closeIdx = -1, nzFrames; float sumMx; float sbStart; int menuShot = -1; int startArmor = -1; int startWeapon = -1; float autoClearAt, showcaseAt;
+    bool autoClear, showcase, shotOnly, gore, goreDone, giveAll, autoFire, shotTaken, armorShow, pauseMenuTest, gunShow, fireShow, stairBot; int stairView = -1, sbState, closeIdx = -1, nzFrames; float sumMx; float sbStart; int menuShot = -1; int startArmor = -1; int startWeapon = -1; float autoClearAt, showcaseAt;
 
     string playerName = "Player", joinIp = "127.0.0.1";
 
@@ -92,6 +92,7 @@ public partial class QuakerGame : MonoBehaviour
             else if (s == "-opttab" && i + 1 < a.Length) int.TryParse(a[i + 1], out optTab);
             else if (s == "-armors") { showcase = true; armorShow = true; }
             else if (s == "-guns") { showcase = true; gunShow = true; }
+            else if (s == "-fire") { showcase = true; fireShow = true; }
             else if (s == "-armor" && i + 1 < a.Length) int.TryParse(a[i + 1], out startArmor);
             else if (s == "-weapon" && i + 1 < a.Length) int.TryParse(a[i + 1], out startWeapon);
             else if (s == "-showcase") showcase = true;
@@ -123,7 +124,7 @@ public partial class QuakerGame : MonoBehaviour
         players[0] = new PlayerState { id = 0, name = CleanName(playerName) };
         StartWorld();
         Respawn(players[0]);
-        if (giveAll) { players[0].owned = 63; for (int k = 0; k < Weapons.Count; k++) players[0].ammos[k] = Weapons.All[k].maxAmmo; lastOwned = 63; }
+        if (giveAll) { players[0].owned = 127; for (int k = 0; k < Weapons.Count; k++) players[0].ammos[k] = Weapons.All[k].maxAmmo; lastOwned = 127; }
         if (startArmor >= 0) { players[0].armorTier = Mathf.Clamp(startArmor, 0, Armors.Count - 1); players[0].armor = Armors.All[players[0].armorTier].points; }
         if (startWeapon >= 0) SelectWeapon(Mathf.Clamp(startWeapon, 0, Weapons.Count - 1));
     }
@@ -258,7 +259,7 @@ public partial class QuakerGame : MonoBehaviour
                     else if (c == 'E' && mode == GameMode.Coop) SpawnEnemy(p, false);
                     else if (c == 'B' && mode == GameMode.Coop) SpawnEnemy(p, true);
                     else if (c == 'H' || c == 'A') SpawnPickup(p, c == 'H');
-                    else if (c >= '1' && c <= '5') SpawnWeaponPickup(p, c - '0');
+                    else if (c >= '1' && c <= '6') SpawnWeaponPickup(p, c - '0');
                     else if (c >= 'a' && c <= 'f') SpawnArmorPickup(p, c - 'a');
                 }
         }
@@ -315,7 +316,8 @@ public partial class QuakerGame : MonoBehaviour
         }
         Debug.Log($"[Quaker] level {lvl + 1} '{QuakerLevels.Names[lvl]}' {w}x{h} difficulty={difficulty} enemies={enemies.Count} links={links.Count}");
     }
-    Transform MakeFlame(Transform parent, Vector3 pos, Material m)
+    Transform MakeFlame(Transform parent, Vector3 pos, Material m) => MakeFire(parent, pos, pos.y > 1f ? 1.25f : .8f);
+    Transform MakeFlameOld(Transform parent, Vector3 pos, Material m)
     {
         var f = new GameObject("flame"); f.AddComponent<MeshFilter>().sharedMesh = CreatureBuilder.Cone(); f.AddComponent<MeshRenderer>().sharedMaterial = m;
         f.transform.SetParent(parent, false); f.transform.localPosition = pos; f.transform.localScale = new Vector3(.2f, .38f, .2f);
@@ -499,6 +501,14 @@ public partial class QuakerGame : MonoBehaviour
                     var ag = new GameObject("armor" + t); ag.transform.position = o + new Vector3((t - 2.5f) * 2.4f, 1.6f, 4f); ag.transform.rotation = Quaternion.Euler(0, 200, 0);
                     ArmorModels.Build(this, t, ag.transform).localScale = Vector3.one * 1.5f;
                 }
+            if (fireShow)
+                for (int k = -1; k <= 1; k++)
+                {
+                    var tg = new GameObject("TestBrazier"); tg.transform.position = o + new Vector3(k * 3f, 0, 5f + Mathf.Abs(k)); showObjs.Add(tg);
+                    var pot = GameObject.CreatePrimitive(PrimitiveType.Cylinder); Destroy(pot.GetComponent<Collider>()); pot.transform.SetParent(tg.transform, false); pot.transform.localScale = new Vector3(.6f, .5f, .6f); pot.transform.localPosition = new Vector3(0, .5f, 0); pot.GetComponent<Renderer>().sharedMaterial = Solid(new Color(.2f, .12f, .07f));
+                    MakeFire(tg.transform, new Vector3(0, 1.25f, 0), k == 0 ? 1.25f : .8f);
+                    var lg = new GameObject("l"); lg.transform.SetParent(tg.transform, false); lg.transform.localPosition = new Vector3(0, 2f, 0); var li = lg.AddComponent<Light>(); li.type = LightType.Point; li.range = 12; li.intensity = 1.6f; li.color = new Color(1f, .6f, .25f);
+                }
             if (gunShow) for (int k = 0; k < Weapons.Count; k++) SpawnWeaponPickup(o + new Vector3((k - 2.5f) * 1.9f, 0, 4f), k);
             Teleport(closeIdx >= 0 ? o + new Vector3((closeIdx - 2.5f) * 3.6f, 1.7f, 3.4f) : o + new Vector3(0, 1.4f, -1)); yaw = 0; pitch = (armorShow || gunShow) ? 8 : 4;
         }
@@ -577,7 +587,7 @@ public partial class QuakerGame : MonoBehaviour
             hx = Input.GetAxisRaw("Horizontal"); vz = Input.GetAxisRaw("Vertical");
             sprint = Input.GetKey(KeyCode.LeftShift); jump = Input.GetKeyDown(KeyCode.Space);
             fire = Input.GetMouseButton(0);
-            if (bot) { mx = 1.5f / QuakerSettings.sens * 2.2f * .5f; my = 0; hx = 0; vz = 1; fire = true; jump = false; }
+            if (bot) { mx = 45f * Time.deltaTime / Mathf.Max(.01f, QuakerSettings.sens); my = 0; hx = 0; vz = 1; fire = true; jump = false; }
         }
         if (stairsOn && (stairBot || stairView >= 0)) StairTestTick(ps, ref hx, ref vz, ref fire, ref mx, ref my);
         mx = Mathf.Clamp(mx, -4f, 4f); my = Mathf.Clamp(my, -4f, 4f);          // ignore wild spikes in mouse movement

@@ -69,6 +69,14 @@ public partial class QuakerGame
                 Box(px, 22, 12, 42, 52, new Color(.15f, .25f, .4f)); Box(px, 25, 16, 39, 48, new Color(.2f, .9f, 1f));
                 Box(px, 27, 52, 37, 56, steel);
                 break;
+            case 5:   // rail slug
+                Box(px, 29, 6, 35, 56, new Color(.75f, 1f, 1f)); Tri(px, 32, 56, 62, 3, new Color(.75f, 1f, 1f));
+                Box(px, 24, 20, 40, 24, new Color(.2f, .9f, 1f)); Box(px, 24, 34, 40, 38, new Color(.2f, .9f, 1f)); Box(px, 24, 46, 40, 49, new Color(.2f, .9f, 1f));
+                break;
+            case 6:   // fuel canister with a flame
+                Box(px, 20, 6, 44, 34, new Color(.75f, .12f, .1f)); Box(px, 20, 28, 44, 31, new Color(.4f, .06f, .05f)); Box(px, 28, 34, 36, 40, steel);
+                Tri(px, 32, 40, 60, 11, new Color(1f, .5f, .1f)); Tri(px, 32, 41, 50, 6, new Color(1f, .9f, .4f));
+                break;
             default:  // rail slug
                 Box(px, 29, 6, 35, 56, new Color(.75f, 1f, 1f)); Tri(px, 32, 56, 62, 3, new Color(.75f, 1f, 1f));
                 Box(px, 24, 20, 40, 24, new Color(.2f, .9f, 1f)); Box(px, 24, 34, 40, 38, new Color(.2f, .9f, 1f)); Box(px, 24, 46, 40, 49, new Color(.2f, .9f, 1f));

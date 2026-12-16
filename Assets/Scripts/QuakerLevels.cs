@@ -130,13 +130,14 @@ public static class QuakerLevels
         // The newest weapon and armor are kept for the upper floor when there is one.
         int maxW = 0;
         if (pvp) maxW = 5; else for (int k = 1; k <= 5; k++) if (level >= (k - 1) * 2) maxW = k;
-        int upW = 0, upA = -1;
+        int upW = 0, upA = -1; bool upFlame = false;
         for (int k = 1; k <= maxW; k++)
         {
             if (hasStairs && k == maxW && (pvp || maxW >= 2)) { upW = k; continue; }
             Put(rooms[rng.Next(n)], (char)('0' + k));
         }
 
+        if (pvp || level >= 4) { if (hasStairs) upFlame = true; else Put(rooms[rng.Next(n)], '6'); }      // the flamethrower, from level 5
         int maxT = 0;
         if (!pvp) for (int k = 0; k < 6; k++) if (level >= k * 2) maxT = k;
         if (pvp) maxT = 5;
@@ -229,6 +230,7 @@ public static class QuakerLevels
             }
         }
         int nr = rooms2.Count;
+        if (upFlame) Put2(1 + r2.Next(Mathf.Max(1, nr - 1)), '6');
         if (upW > 0) Put2(1 + r2.Next(Mathf.Max(1, nr - 1)), (char)('0' + upW));
         if (upA >= 0) Put2(1 + r2.Next(Mathf.Max(1, nr - 1)), (char)('a' + upA));
         int upItems = Mathf.Max(1, items / 2 + 1);
