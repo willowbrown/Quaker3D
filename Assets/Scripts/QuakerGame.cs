@@ -58,7 +58,7 @@ public partial class QuakerGame : MonoBehaviour
     bool bot;
     Material baseMat, wallMat, floorMat, ceilMat;
     readonly Dictionary<int, Material> solidCache = new(), glowCache = new();
-    bool autoClear, showcase, shotOnly, gore, goreDone, giveAll, autoFire, shotTaken, armorShow, pauseMenuTest, gunShow, fireShow, stairBot; float flameT; int stairView = -1, sbState, closeIdx = -1, nzFrames; float sumMx; float sbStart; int menuShot = -1; int startArmor = -1; int startWeapon = -1; float autoClearAt, showcaseAt;
+    bool autoClear, showcase, shotOnly, gore, goreDone, giveAll, autoFire, shotTaken, armorShow, pauseMenuTest, gunShow, fireShow, stairBot; float flameT; bool mapAll; int stairView = -1, sbState, closeIdx = -1, nzFrames; float sumMx; float sbStart; int menuShot = -1; int startArmor = -1; int startWeapon = -1; float autoClearAt, showcaseAt;
 
     string playerName = "Player", joinIp = "127.0.0.1";
 
@@ -84,6 +84,8 @@ public partial class QuakerGame : MonoBehaviour
             else if (s == "-giveall") giveAll = true;
             else if (s == "-autofire") autoFire = true;
             else if (s == "-stairbot") stairBot = true;
+            else if (s == "-mapmode" && i + 1 < a.Length) { int.TryParse(a[i + 1], out int mm); mapMode = mm; }
+            else if (s == "-mapall") mapAll = true;
             else if (s == "-close" && i + 1 < a.Length) int.TryParse(a[i + 1], out closeIdx);
             else if (s == "-stairview" && i + 1 < a.Length) int.TryParse(a[i + 1], out stairView);
             else if (s == "-link" && i + 1 < a.Length) int.TryParse(a[i + 1], out testLink);
@@ -263,7 +265,7 @@ public partial class QuakerGame : MonoBehaviour
                     else if (c >= 'a' && c <= 'f') SpawnArmorPickup(p, c - 'a');
                 }
         }
-        BuildDropPool();
+        BuildDropPool(); BuildAutomap();
         if (spawns.Count == 0) spawns.Add(new Vector3(1.5f * Cell, 1.1f, 1.5f * Cell));
 
         // torches on the walls (a standing brazier where there is no wall nearby)
@@ -606,6 +608,8 @@ public partial class QuakerGame : MonoBehaviour
 
         ps.pos = cc.transform.position; ps.yaw = yaw; ps.pitch = pitch;
 
+        if (Input.GetKeyDown(KeyCode.M) && ps.alive) mapMode = (mapMode + 1) % 3;
+        UpdateAutomap(ps);
         WeaponInput(ps);
         if (gun) gun.SetVisible(ps.alive);
         var wd = Weapons.All[cur];

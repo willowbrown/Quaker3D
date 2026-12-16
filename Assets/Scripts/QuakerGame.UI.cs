@@ -225,10 +225,11 @@ public partial class QuakerGame
         GUI.color = Color.white;
         string top = mode == GameMode.Pvp ? $"FRAGS {ps.kills}/{FragLimit}" : $"KILLS {ps.kills}   ENEMIES LEFT {enemies.Count(e => !e.dead)}";
         GUI.Label(new Rect(20, 10, 600, 40), top, small);
+        DrawAutomap(sc);
         string lvl = $"LEVEL {level + 1}/{QuakerLevels.Count}  {QuakerLevels.Names[level]}" + (mode == GameMode.Coop ? $"  [{difficulty}]" : "");
         GUI.Label(new Rect(Screen.width - 760, 10, 740, 40), lvl, new GUIStyle(small) { alignment = TextAnchor.UpperRight, fontSize = 22 });
         string info = role == NetRole.Host ? hostInfo : role == NetRole.Client ? "Connected  |  " + players.Count + " players" : "Solo";
-        GUI.Label(new Rect(20, 46, 900, 30), info + "   [1-8 / wheel] weapons   [Tab] scoreboard   [Esc] menu", GUI.skin.label);
+        GUI.Label(new Rect(20, 46, 900, 30), info + "   [1-8 / wheel] weapons   [M] map   [Tab] scoreboard   [Esc] menu", GUI.skin.label);
 
         // name tags
         var c = cam ? cam.GetComponent<Camera>() : null;
