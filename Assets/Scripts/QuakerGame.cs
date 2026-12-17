@@ -67,7 +67,7 @@ public partial class QuakerGame : MonoBehaviour
         Application.runInBackground = true;                  // a host keeps running (and announcing itself) when you alt-tab away
         QuakerSettings.Load(); nextPage = MenuPage.Main;
         playerName = PlayerPrefs.GetString("q_name", "Player" + Random.Range(10, 99));
-        joinIp = PlayerPrefs.GetString("q_ip", joinIp);
+        joinIp = PlayerPrefs.GetString("q_ip", joinIp); listOnline = PlayerPrefs.GetInt("q_online", 0) == 1;
         difficulty = (Difficulty)Mathf.Clamp(PlayerPrefs.GetInt("q_diff", 1), 0, 2);
         ParseArgs();
     }
@@ -104,6 +104,8 @@ public partial class QuakerGame : MonoBehaviour
             else if (s == "-genall") genAll = true;
             else if (s == "-savein" && i + 1 < a.Length) { saveTest = float.TryParse(a[i + 1], out saveTestIn); }
             else if (s == "-loadgame") loadGame = true;
+            else if (s == "-lobby" && i + 1 < a.Length) lobbyOverride = a[i + 1];
+            else if (s == "-online") listOnline = true;
             else if (s == "-shot") { showcase = true; shotOnly = true; }
             else if (s == "-level" && i + 1 < a.Length) int.TryParse(a[i + 1], out startLevel);
             else if (s == "-difficulty" && i + 1 < a.Length)
@@ -125,7 +127,7 @@ public partial class QuakerGame : MonoBehaviour
     // ---------------------------------------------------------------- start / stop
     void BeginGame(NetRole r, GameMode m)
     {
-        PlayerPrefs.SetString("q_name", playerName); PlayerPrefs.SetInt("q_diff", (int)difficulty);
+        PlayerPrefs.SetString("q_name", playerName); PlayerPrefs.SetInt("q_diff", (int)difficulty); PlayerPrefs.SetInt("q_online", listOnline ? 1 : 0);
         role = r; mode = m; localId = 0;
         if (r == NetRole.Host && !OpenHostSocket()) { role = NetRole.Offline; return; }
         players[0] = new PlayerState { id = 0, name = CleanName(playerName) };
@@ -551,7 +553,7 @@ public partial class QuakerGame : MonoBehaviour
     // ---------------------------------------------------------------- local player
     void Update()
     {
-        LanTick();
+        LanTick(); LobbyTick();
         if (Input.GetKeyDown(KeyCode.F11) || (Input.GetKeyDown(KeyCode.Return) && (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt))))
         {
             QuakerSettings.fullscreen = !Screen.fullScreen;
