@@ -159,7 +159,7 @@ public partial class QuakerGame
         BroadcastShot(p.id, from, from + dir * range, any, w);
     }
 
-    const float KillRadius = 4.9f;      // 16 feet: anyone this close to a rocket blast, in any direction, dies
+    const float KillRadius = 2.5f;      // about 8 feet: anyone this close to a rocket blast, in any direction, dies
     void Explode(Vector3 pt, int shooter, WeaponDef def)
     {
         foreach (var e in enemies.ToArray())
