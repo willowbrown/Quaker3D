@@ -114,6 +114,13 @@ public partial class QuakerGame
             var s = ToScreen(o.pos); if (!box.Contains(s)) continue;
             GUI.color = AvatarColor(o.id); GUI.DrawTexture(new Rect(s.x - 5 * sc, s.y - 5 * sc, 10 * sc, 10 * sc), dotTex);
         }
+        GUI.color = new Color(1f, .08f, .05f, 1f);                                   // living enemies on this floor: red dots
+        foreach (var e in enemies)
+        {
+            if (e == null || e.dead || !e.gameObject.activeInHierarchy || PlayerFloor(e.transform.position) != f) continue;
+            var s = ToScreen(e.transform.position); if (!box.Contains(s)) continue;
+            float d = (e.boss ? 14f : 8f) * sc; GUI.DrawTexture(new Rect(s.x - d / 2, s.y - d / 2, d, d), dotTex);
+        }
         { // you
             var s = ToScreen(ps.pos); float a = Mathf.Max(14f * sc, cell * 1.3f);
             var m = GUI.matrix; GUIUtility.RotateAroundPivot(ps.yaw, s);
