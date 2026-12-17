@@ -111,6 +111,8 @@ public partial class QuakerGame
                     if (GUILayout.Button("Host Co-op  (up to 8 players)", menuBtn, GUILayout.Height(44))) BeginGame(NetRole.Host, GameMode.Coop);
                     if (GUILayout.Button("Host PvP Deathmatch  (first to " + FragLimit + ")", menuBtn, GUILayout.Height(44))) BeginGame(NetRole.Host, GameMode.Pvp);
                     joinSelf = GUILayout.Toggle(joinSelf, "  Also open a second window and join my own game", GUILayout.Height(26));
+                    if (GUILayout.Button("Host Dedicated Server  (no player on it, Co-op)", menuBtn, GUILayout.Height(36))) { dedicated = true; BeginGame(NetRole.Host, GameMode.Coop); }
+                    if (GUILayout.Button("Host Dedicated Server  (no player on it, PvP)", menuBtn, GUILayout.Height(36))) { dedicated = true; BeginGame(NetRole.Host, GameMode.Pvp); }
                     GUILayout.Space(6);
                     GUILayout.Label("Games found on your network:");
                     if (lanView.Count == 0) GUILayout.Label("   Searching...  none found yet", center);
@@ -215,6 +217,7 @@ public partial class QuakerGame
     void DrawHud()
     {
         var ps = players[localId];
+        if (dedicated) { DrawServerPanel(); return; }
         if (hurt > 0) { GUI.color = new Color(1, 0, 0, hurt * .4f); GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture); }
         if (flash > 0) { GUI.color = new Color(1, .8f, .3f, flash * .25f); GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture); }
         GUI.color = Color.white;
@@ -298,9 +301,29 @@ public partial class QuakerGame
         if (!bot && Cursor.lockState != CursorLockMode.Locked) DrawMenu();
     }
 
+    // Dedicated server: a plain status window, no player of its own.
+    void DrawServerPanel()
+    {
+        Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
+        if (menuBtn == null) menuBtn = new GUIStyle(GUI.skin.button) { fontSize = 22 };
+        GUI.color = new Color(0, 0, 0, .85f); GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture); GUI.color = Color.white;
+        float w = Mathf.Min(640, Screen.width - 20);
+        GUILayout.BeginArea(new Rect((Screen.width - w) / 2, 10, w, Screen.height - 20));
+        GUILayout.Label("QUAKER 3D  DEDICATED SERVER", center);
+        GUILayout.Label(hostInfo);
+        GUILayout.Label($"{(mode == GameMode.Pvp ? "PvP Deathmatch" : "Co-op")}  |  level {level + 1}/{QuakerLevels.Count}  {QuakerLevels.Names[level]}  |  {RealPlayers}/{MaxPlayers} players");
+        GUILayout.Space(6);
+        foreach (var p in players.Values.Where(q => !q.ghost).OrderByDescending(q => q.kills))
+            GUILayout.Label($"   {p.name}   kills {p.kills}   deaths {p.deaths}   {(p.alive ? p.health + " hp" : "dead")}");
+        if (RealPlayers == 0) GUILayout.Label("   Waiting for players to join...");
+        GUILayout.Space(10);
+        if (GUILayout.Button("Stop Server", menuBtn, GUILayout.Height(40))) Application.Quit();
+        GUILayout.EndArea();
+    }
+
     void DrawScoreboard()
     {
-        var list = players.Values.OrderByDescending(p => p.kills).ThenBy(p => p.deaths).ToList();
+        var list = players.Values.Where(p => !p.ghost).OrderByDescending(p => p.kills).ThenBy(p => p.deaths).ToList();
         float w = 460, h = 60 + list.Count * 30;
         GUILayout.BeginArea(new Rect((Screen.width - w) / 2, 120, w, h), GUI.skin.box);
         GUILayout.Label("SCOREBOARD", center);

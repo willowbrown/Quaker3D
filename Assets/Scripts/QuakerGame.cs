@@ -31,6 +31,7 @@ public class PlayerState
     public int[] ammos = new int[Weapons.Count]; public ushort owned;
     public int armor, armorTier = -1;
     public bool alive = true;
+    public bool ghost;                          // dedicated server: the host's own stand-in, never alive, never sent to clients
     public byte spawnSeq;
     public float respawnAt, lastFire, lastSeen, ignoreInputUntil;
     public int respawnIn;                       // client-side copy for the HUD
@@ -109,7 +110,8 @@ public partial class QuakerGame : MonoBehaviour
             else if (s == "-savein" && i + 1 < a.Length) { saveTest = float.TryParse(a[i + 1], out saveTestIn); }
             else if (s == "-loadgame") loadGame = true;
             else if (s == "-quitmenu" && i + 1 < a.Length) float.TryParse(a[i + 1], out quitTestAt);
-            else if (s == "-second") secondWindow = true;                       // this copy is the second window of a host-and-join: it does not touch the saved name or IP
+            else if (s == "-dedicated") { dedicated = true; BeginGame(NetRole.Host, i + 1 < a.Length && a[i + 1].ToLowerInvariant() == "pvp" ? GameMode.Pvp : GameMode.Coop); }
+            else if (s == "-second") secondWindow = true;                      // this copy is the second window of a host-and-join: it does not touch the saved name or IP
             else if (s == "-hostjoin") joinSelf = true;
             else if (s == "-shot") { showcase = true; shotOnly = true; }
             else if (s == "-level" && i + 1 < a.Length) int.TryParse(a[i + 1], out startLevel);
@@ -135,9 +137,11 @@ public partial class QuakerGame : MonoBehaviour
         PlayerPrefs.SetString("q_name", playerName); PlayerPrefs.SetInt("q_diff", (int)difficulty);
         role = r; mode = m; localId = 0;
         if (r == NetRole.Host && !OpenHostSocket()) { role = NetRole.Offline; return; }
-        players[0] = new PlayerState { id = 0, name = CleanName(playerName) };
+        dedicated = dedicated && r == NetRole.Host;
+        players[0] = new PlayerState { id = 0, name = dedicated ? "Server" : CleanName(playerName), ghost = dedicated };
         StartWorld();
         Respawn(players[0]);
+        if (dedicated) { Application.targetFrameRate = 30; QualitySettings.vSyncCount = 0; Debug.Log("[Quaker] dedicated server running on UDP " + Port); }
         if (giveAll) { players[0].owned = 1023; for (int k = 0; k < Weapons.Count; k++) players[0].ammos[k] = Weapons.All[k].maxAmmo; lastOwned = 1023; }
         if (startArmor >= 0) { players[0].armorTier = Mathf.Clamp(startArmor, 0, Armors.Count - 1); players[0].armor = Armors.All[players[0].armorTier].points; }
         if (startWeapon >= 0) SelectWeapon(Mathf.Clamp(startWeapon, 0, Weapons.Count - 1));
@@ -375,7 +379,9 @@ public partial class QuakerGame : MonoBehaviour
         gun = new GameObject("Gun").AddComponent<GunView>(); gun.Init(this, cam); gun.Show(0);
     }
 
-    float HpScale => 1f + 0.35f * (players.Count - 1);      // tougher enemies with more players
+    public bool dedicated;
+    int RealPlayers { get { int n = 0; foreach (var p in players.Values) if (!p.ghost) n++; return n; } }
+    float HpScale => 1f + 0.35f * Mathf.Max(0, RealPlayers - 1);      // tougher enemies with more players
 
     // Cached flat-colour materials (shared by every creature part).
     public Material Solid(Color c)
@@ -674,7 +680,7 @@ public partial class QuakerGame : MonoBehaviour
         // co-op: if the whole team is down, the level restarts
         if (mode == GameMode.Coop && phase == Phase.Playing)
         {
-            bool allDead = players.Count > 0 && players.Values.All(p => !p.alive);
+            bool allDead = RealPlayers > 0 && players.Values.All(p => p.ghost || !p.alive);
             if (!allDead) allDeadSince = -1;
             else if (allDeadSince < 0) allDeadSince = t;
             else if (t - allDeadSince > 2.5f) { allDeadSince = -1; StartLevel(); }
@@ -720,6 +726,7 @@ public partial class QuakerGame : MonoBehaviour
 
     void Respawn(PlayerState p)
     {
+        if (p.ghost) { p.alive = false; p.health = 0; p.pos = new Vector3(0, -300, 0); return; }
         p.pos = PickSpawn(p.id); p.health = 100; p.alive = true; p.spawnSeq++;
         if (mode == GameMode.Pvp) { p.armor = 0; p.armorTier = -1; }
         else if (p.armorTier >= 0) p.armor = Mathf.Max(p.armor, Armors.All[p.armorTier].points / 2);      // co-op keeps the armor you found

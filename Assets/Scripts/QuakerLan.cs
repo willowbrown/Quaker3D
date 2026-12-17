@@ -85,7 +85,7 @@ public partial class QuakerGame
         if (lanTargets == null) lanTargets = BroadcastAddresses();
         lanMs.SetLength(0); lanMs.Position = 0;
         lanBw.Write(Magic); lanBw.Write(LanAnnounce);
-        lanBw.Write((byte)1); lanBw.Write(CleanName(playerName)); lanBw.Write((byte)mode); lanBw.Write((byte)level); lanBw.Write((byte)players.Count); lanBw.Write((byte)difficulty); lanBw.Write((ushort)Port);
+        lanBw.Write((byte)1); lanBw.Write(CleanName(playerName)); lanBw.Write((byte)mode); lanBw.Write((byte)level); lanBw.Write((byte)RealPlayers); lanBw.Write((byte)difficulty); lanBw.Write((ushort)Port);
         foreach (var a in lanTargets)
         {
             try { lanSend.Send(lanMs.GetBuffer(), (int)lanMs.Length, new IPEndPoint(a, LanPort)); if (!lanLogged) Debug.Log("[Quaker] LAN announce sent to " + a); }

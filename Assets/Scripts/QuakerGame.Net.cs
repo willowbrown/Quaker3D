@@ -198,7 +198,7 @@ public partial class QuakerGame
     {
         if (!byEp.TryGetValue(ep, out var p))
         {
-            if (players.Count >= MaxPlayers) { Begin(Msg.Full); SendTo(ep); return; }
+            if (RealPlayers >= MaxPlayers) { Begin(Msg.Full); SendTo(ep); return; }
             int id = 1; while (players.ContainsKey(id)) id++;
             p = new PlayerState { id = id, name = CleanName(name), ep = ep, lastSeen = Time.time };
             players[id] = p; byEp[ep] = p;
@@ -229,9 +229,10 @@ public partial class QuakerGame
         var w = Begin(Msg.Snapshot);
         w.Write((byte)level);
         w.Write((byte)phase); w.Write((sbyte)winnerId); w.Write(Mathf.Max(0, phaseEnd - t));
-        w.Write((byte)players.Count);
+        w.Write((byte)RealPlayers);
         foreach (var p in players.Values)
         {
+            if (p.ghost) continue;
             w.Write((byte)p.id); w.Write(p.name); W(w, p.pos); w.Write(p.yaw); w.Write(p.pitch);
             w.Write((short)p.health); w.Write((short)p.kills); w.Write((short)p.deaths);
             w.Write(p.alive); w.Write(p.spawnSeq);

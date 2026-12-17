@@ -1,6 +1,6 @@
 ﻿; Inno Setup script for Quaker 3D. Build with:  ISCC.exe Quaker3D.iss   (needs the Windows build in ..\Builds\Windows)
 #define AppName "Quaker 3D"
-#define AppVersion "1.0"
+#define AppVersion "1.1"
 #define AppExe "Quaker3D.exe"
 
 [Setup]
@@ -20,7 +20,7 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 DisableProgramGroupPage=yes
-OutputDir={tmp}\q3dzip
+OutputDir={#GetEnv("TEMP")}\q3d_iss
 OutputBaseFilename=Quaker3D-Setup
 
 [Languages]
