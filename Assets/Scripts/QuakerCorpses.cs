@@ -88,9 +88,51 @@ public partial class QuakerGame
             g.transform.rotation = Random.rotation; g.transform.localScale = new Vector3(.14f, Random.Range(.15f, .35f), .14f) * Mathf.Sqrt(mult);
             g.GetComponent<Renderer>().sharedMaterial = gutM;
         }
-        BloodPool(new Vector3(bb.center.x, floorY, bb.center.z), mult * 1.4f);
+        BloodPool(new Vector3(bb.center.x, floorY, bb.center.z), mult * 1.4f, true);      // this pool stays for good
+        root.AddComponent<CorpseDecay>();
 
         corpses.Enqueue(root);
-        while (corpses.Count > 28) { var old = corpses.Dequeue(); if (old) Destroy(old); }
+        while (corpses.Count > 40) { var old = corpses.Dequeue(); if (old) Destroy(old); }
+    }
+}
+
+// The body rots away: it darkens and its pieces shrink to nothing one after another (small bits first, torso and head last),
+// until only the blood pool on the floor is left.
+public class CorpseDecay : MonoBehaviour
+{
+    const float Hold = 10f, Span = 45f;
+    public static float Speed = 1f;                       // test hook: -decayspeed N
+    Renderer[] rs; Vector3[] scale0; Color[] col0; float[] start; float t; MaterialPropertyBlock mpb;
+
+    void Start()
+    {
+        rs = GetComponentsInChildren<Renderer>(); mpb = new MaterialPropertyBlock();
+        scale0 = new Vector3[rs.Length]; col0 = new Color[rs.Length]; start = new float[rs.Length];
+        var order = new System.Collections.Generic.List<int>(); for (int i = 0; i < rs.Length; i++) order.Add(i);
+        order.Sort((a, b) => rs[a].bounds.size.sqrMagnitude.CompareTo(rs[b].bounds.size.sqrMagnitude));
+        for (int k = 0; k < order.Count; k++)
+        {
+            int i = order[k]; scale0[i] = rs[i].transform.localScale;
+            col0[i] = rs[i].sharedMaterial ? rs[i].sharedMaterial.color : Color.gray;
+            start[i] = Mathf.Clamp01((order.Count <= 1 ? 0f : k / (float)(order.Count - 1)) * .65f + Random.Range(0f, .08f));
+        }
+    }
+
+    void Update()
+    {
+        t += Time.deltaTime * Speed; if (t < Hold) return;
+        float p = Mathf.Clamp01((t - Hold) / Span);
+        bool any = false;
+        for (int i = 0; i < rs.Length; i++)
+        {
+            if (rs[i] == null) continue;
+            float k = Mathf.Clamp01((p - start[i]) / .3f);                      // each piece takes 30% of the time to waste away
+            if (k >= 1f) { Destroy(rs[i].gameObject); rs[i] = null; continue; }
+            any = true;
+            rs[i].transform.localScale = scale0[i] * (1f - k * k);
+            mpb.SetColor("_Color", Color.Lerp(col0[i], new Color(.16f, .1f, .06f), Mathf.Clamp01(p * 1.6f)));      // rotting: dark and dry
+            rs[i].SetPropertyBlock(mpb);
+        }
+        if (!any || p >= 1f) Destroy(gameObject);
     }
 }

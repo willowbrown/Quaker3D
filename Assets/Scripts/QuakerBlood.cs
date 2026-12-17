@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 // Blood: droplets spray from hits and deaths, fly with gravity, and leave splats on any surface they land
@@ -61,6 +61,7 @@ public partial class QuakerGame
         g.transform.localScale = Vector3.one * size;
         g.GetComponent<MeshRenderer>().sharedMaterial = splatMats[Random.Range(0, 4)];
         var s = g.AddComponent<BloodSplat>(); s.life = life;
+        if (life >= 1e6f) return;                                   // a permanent stain: never faded, never culled
         splats.Add(s);
         if (splats.Count > MaxSplats) { if (splats[0]) Destroy(splats[0].gameObject); splats.RemoveAt(0); }
     }
@@ -83,10 +84,11 @@ public partial class QuakerGame
     }
 
     // Blood pool under something that just died.
-    public void BloodPool(Vector3 pos, float mult)
+    public void BloodPool(Vector3 pos, float mult, bool permanent = false)
     {
-        Vector3 p = new Vector3(pos.x, 0, pos.z);
-        Splat(p, Vector3.up, Random.Range(1.7f, 2.4f) * mult, 45f);
+        float fy = 0f; { var hs = Physics.RaycastAll(pos + Vector3.up * .6f, Vector3.down, 8f, ~0, QueryTriggerInteraction.Ignore); float bd = 99f; foreach (var h in hs) { if (h.collider.GetComponentInParent<Enemy>() != null || h.collider.GetComponentInParent<PlayerAvatar>() != null) continue; if (h.distance < bd) { bd = h.distance; fy = h.point.y; } } }   // the floor under it, on either level
+        Vector3 p = new Vector3(pos.x, fy, pos.z);
+        Splat(p, Vector3.up, Random.Range(1.7f, 2.4f) * mult, permanent ? 1e9f : 45f);
         for (int i = 0; i < 4; i++)
             Splat(p + new Vector3(Random.Range(-1.2f, 1.2f), 0, Random.Range(-1.2f, 1.2f)) * mult, Vector3.up, Random.Range(.6f, 1.2f) * mult, 35f);
     }
