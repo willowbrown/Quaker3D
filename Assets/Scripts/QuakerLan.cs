@@ -22,8 +22,10 @@ public partial class QuakerGame
     List<IPAddress> lanTargets; bool lanLogged, lanWarned;
     MemoryStream lanMs; BinaryWriter lanBw;
 
+    public float quitTestAt;                                    // test hook (-quitmenu N): choose "Find / Join a Game" after N seconds
     void LanTick()
     {
+        if (quitTestAt > 0 && started && Time.time > quitTestAt) { quitTestAt = 0; Debug.Log("[Quaker] test: Find / Join a Game"); QuitToMenuPage(MenuPage.Multi); return; }
         // host: announce this game
         if (started && role == NetRole.Host && udp != null && Time.unscaledTime >= nextAnnounce)
         {

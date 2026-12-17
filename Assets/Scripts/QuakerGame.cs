@@ -7,6 +7,10 @@ using UnityEngine.SceneManagement;
 // No scene setup needed: the bootstrap below builds everything at startup.
 public static class QuakerBootstrap
 {
+    // "Quit to menu" reloads the scene, which is empty and destroys the game object, so the game is rebuilt after every scene load.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    static void Hook() { UnityEngine.SceneManagement.SceneManager.sceneLoaded += (scene, mode) => Init(); }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Init()
     {
@@ -106,6 +110,7 @@ public partial class QuakerGame : MonoBehaviour
             else if (s == "-loadgame") loadGame = true;
             else if (s == "-lobby" && i + 1 < a.Length) lobbyOverride = a[i + 1];
             else if (s == "-online") listOnline = true;
+            else if (s == "-quitmenu" && i + 1 < a.Length) float.TryParse(a[i + 1], out quitTestAt);
             else if (s == "-shot") { showcase = true; shotOnly = true; }
             else if (s == "-level" && i + 1 < a.Length) int.TryParse(a[i + 1], out startLevel);
             else if (s == "-difficulty" && i + 1 < a.Length)
