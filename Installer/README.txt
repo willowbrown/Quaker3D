@@ -12,6 +12,6 @@ To uninstall, use Settings > Apps > Quaker 3D, or run Uninstall.ps1 from that fo
 Windows may show a "Windows protected your PC" (SmartScreen) message the first time you start the game,
 because the game is not code-signed. Choose "More info" and then "Run anyway".
 
-Controls: WASD move, mouse look, left click fire, 1-8 or mouse wheel weapons, Shift sprint, Space jump,
-Tab scoreboard, Esc menu, F11 or Alt+Enter fullscreen.
+Controls: WASD move, mouse look, left click fire, 1-9, 0 or mouse wheel weapons, Shift sprint, Space jump,
+M map, F5 quick save (single player), Tab scoreboard, Esc menu, F11 or Alt+Enter fullscreen.
 You can also run the game without installing: open the "game" folder and double-click Quaker3D.exe.
