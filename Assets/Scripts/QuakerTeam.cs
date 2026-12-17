@@ -339,11 +339,11 @@ public partial class QuakerGame
         for (int f = 0; f < 2; f++)
         {
             string st = flagState[f] == 0 ? "at base" : flagState[f] == 1 ? "TAKEN" + (players.TryGetValue(flagCarrier[f], out var c) ? " by " + c.name : "") : "DROPPED";
-            GUI.color = TeamColor(f); GUI.Label(new Rect(cx - 200 + f * 210, 74 * sc, 200, 24), $"{TeamNames[f]} flag: {st}", new GUIStyle(tag) { fontSize = Mathf.RoundToInt(14 * sc), alignment = TextAnchor.UpperCenter });
+            GUI.color = TeamColor(f); GUI.Label(new Rect(cx - 215 + f * 220, 76 * sc, 215, 30 * sc), $"{TeamNames[f]} flag: {st}", new GUIStyle(tag) { fontSize = Mathf.RoundToInt(15 * sc), alignment = TextAnchor.MiddleCenter, padding = new RectOffset(2, 2, 4, 4) });
         }
         GUI.color = Color.white;
-        if (Time.time < eventUntil) { GUI.color = Color.yellow; GUI.Label(new Rect(cx - 400, 100 * sc, 800, 30), eventText, new GUIStyle(tag) { fontSize = Mathf.RoundToInt(20 * sc), alignment = TextAnchor.UpperCenter }); GUI.color = Color.white; }
-        if (ps.hasFlag) { GUI.color = TeamColor(1 - ps.team); GUI.Label(new Rect(0, Screen.height * .66f, Screen.width, 40), "YOU HAVE THE ENEMY FLAG - run it back to your base!", new GUIStyle(tag) { fontSize = Mathf.RoundToInt(24 * sc), alignment = TextAnchor.MiddleCenter }); GUI.color = Color.white; }
+        if (Time.time < eventUntil) { GUI.color = Color.yellow; GUI.Label(new Rect(cx - 450, 102 * sc, 900, 56 * sc), eventText, new GUIStyle(tag) { fontSize = Mathf.RoundToInt(24 * sc), alignment = TextAnchor.MiddleCenter, padding = new RectOffset(4, 4, 6, 6), wordWrap = true }); GUI.color = Color.white; }
+        if (ps.hasFlag) { GUI.color = TeamColor(1 - ps.team); GUI.Label(new Rect(0, Screen.height * .66f, Screen.width, 64 * sc), "YOU HAVE THE ENEMY FLAG - run it back to your base!", new GUIStyle(tag) { fontSize = Mathf.RoundToInt(26 * sc), alignment = TextAnchor.MiddleCenter, padding = new RectOffset(4, 4, 8, 8) }); GUI.color = Color.white; }
         if (ps.cls == 8) { GUI.color = ps.cloak ? Color.cyan : Color.white; GUI.Label(new Rect(20, Screen.height - 150 * sc, 300, 26), (ps.cloak ? "CLOAKED  " : "Cloak (right mouse)  ") + Mathf.CeilToInt(ps.cloakE) + "s", tag); GUI.color = Color.white; }
         GUI.Label(new Rect(20, Screen.height - 128 * sc, 400, 26), "Class: " + Classes[Mathf.Clamp(ps.cls, 0, Classes.Length - 1)].name + "   [C] change class", tag);
     }
