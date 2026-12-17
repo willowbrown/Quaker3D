@@ -15,12 +15,24 @@ public class CamShake : MonoBehaviour
 
 public partial class QuakerGame
 {
-    bool bossTest, bossTestDone;
-    static readonly string[] BossNames = { "THE WARDEN", "THE IRON COLOSSUS", "THE OVERLORD" };
+    bool bossTest, bossTestDone, genAll, genDone;
+    static readonly string[] BossNames = { "THE WARDEN", "THE IRON COLOSSUS", "THE OVERLORD", "THE GARGOYLE KING", "THE DOOM WYRM", "THE DREAD EMPEROR" };
 
     // test hook (-bosstest): stand 15 m from the boss, facing it, and cannot be killed
     void BossTestTick(PlayerState ps)
     {
+        if (genAll && !genDone)
+        {
+            genDone = true;
+            for (int l = 0; l < QuakerLevels.Count; l++)
+                foreach (bool pvp in new[] { false, true })
+                {
+                    var d = QuakerLevels.Generate(l, pvp, Difficulty.Normal); int en = 0, bs = 0, pl = 0, wp = 0;
+                    foreach (var row in d.lower) foreach (char c in row) { if (c == 'E') en++; else if (c == 'B') bs++; else if (c == 'P' || c == 'S') pl++; else if (c >= '1' && c <= '9') wp++; }
+                    foreach (var row in (d.upper ?? new string[0])) foreach (char c in row) { if (c == 'E') en++; else if (c >= '1' && c <= '9') wp++; }
+                    Debug.Log($"[Quaker] gen level {l + 1} pvp={pvp} size={d.lower.Length} enemies={en} bosses={bs} spawns={pl} weapons={wp} stairs={d.stairs} links={d.links.Count} theme={(l < 12 ? l % 6 : 6 + (l - 12) % 6)}");
+                }
+        }
         if (!bossTest) return;
         ps.health = 100;
         var b = enemies.FirstOrDefault(e => e.boss && !e.dead); if (b == null) return;
@@ -60,7 +72,7 @@ public partial class QuakerGame
         foreach (var e in enemies) { if (e == null || !e.boss || e.dead) continue; float d = Vector3.Distance(e.transform.position, cam.position); if (d < bd) { bd = d; boss = e; } }
         if (boss == null) return;
         float w = Mathf.Min(Screen.width * .5f, 640f * sc), h = 20 * sc, x = (Screen.width - w) / 2f, y = 62 * sc;
-        string name = BossNames[Mathf.Clamp(level / 4, 0, 2)];
+        string name = BossNames[Mathf.Clamp(level / 4, 0, BossNames.Length - 1)];
         var st = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(20 * sc), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
         st.normal.textColor = new Color(1f, .35f, .25f);
         GUI.color = Color.white; GUI.Label(new Rect(x, y - 30 * sc, w, 28 * sc), name, st);

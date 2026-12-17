@@ -3,21 +3,24 @@ using UnityEngine;
 
 public enum Difficulty : byte { Easy = 0, Normal = 1, Hard = 2 }
 
-// 12 procedurally generated levels. Generation is seeded by the level number, so the host and every
+// 24 procedurally generated levels. Generation is seeded by the level number, so the host and every
 // client build the identical map. Difficulty (solo / co-op) changes enemy count and pickups here, and
 // enemy health / speed / damage in the Enemy stats below.
 public static class QuakerLevels
 {
-    public const int Count = 12;
+    public const int Count = 24;
 
     public static readonly string[] Names =
     {
         "Entry Hall", "The Cellars", "Rusty Works", "Warden's Keep  [BOSS]",
         "Frozen Vaults", "Toxic Sewers", "Ember Foundry", "Iron Citadel  [BOSS]",
-        "Shadow Maze", "Crimson Halls", "Void Gate", "The Overlord  [FINAL BOSS]"
+        "Shadow Maze", "Crimson Halls", "Void Gate", "The Overlord  [BOSS]",
+        "Violet Crypt", "Bone Ossuary", "Sunken Temple", "Gargoyle Keep  [BOSS]",
+        "Blood Aqueduct", "Frostbitten Mines", "Haunted Armory", "Doom Spire  [BOSS]",
+        "Nightmare Warren", "Black Cathedral", "Abyssal Gate", "The Dread Emperor  [FINAL BOSS]"
     };
 
-    public static bool IsBoss(int l) => l == 3 || l == 7 || l == 11;
+    public static bool IsBoss(int l) => l % 4 == 3;
 
     // ---- difficulty multipliers
     public static float HpMul(Difficulty d) => d == Difficulty.Easy ? 0.7f : d == Difficulty.Hard ? 1.4f : 1f;
@@ -28,9 +31,9 @@ public static class QuakerLevels
 
     // ---- per-level enemy stats (before difficulty)
     public static int EnemyHp(int l) => 40 + l * 8;
-    public static float EnemySpeed(int l) => 3f + l * 0.25f;
-    public static int DmgMin(int l) => 6 + l;
-    public static int DmgMax(int l) => 10 + l + l / 2;
+    public static float EnemySpeed(int l) => 3f + Mathf.Min(l, 14) * 0.25f;       // the later levels get no faster than level 15
+    public static int DmgMin(int l) => 6 + Mathf.Min(l, 16);
+    public static int DmgMax(int l) => 10 + Mathf.Min(l, 16) + Mathf.Min(l, 16) / 2;
     public static int BossHp(int l) => 300 + l * 50;
 
     // One map = a ground floor plus (when a staircase fits) an upper floor reached by stairs.
@@ -45,12 +48,12 @@ public static class QuakerLevels
     public static LevelData Generate(int level, bool pvp, Difficulty diff)
     {
         var rng = new System.Random(level * 7919 + 13);
-        int s = 21 + 2 * ((level * 9) / 11);                // 21 .. 39 cells, always odd
+        int s = 21 + 2 * ((Mathf.Min(level, 17) * 9) / 11);                // 21 .. 47 cells, always odd
         var g = new char[s, s];
         for (int x = 0; x < s; x++) for (int y = 0; y < s; y++) g[x, y] = '#';
 
         var rooms = new List<RectInt>();
-        int target = 7 + level / 2;
+        int target = 7 + Mathf.Min(level, 17) / 2;
         for (int t = 0; t < 300 && rooms.Count < target; t++)
         {
             int w = rng.Next(3, 7), h = rng.Next(3, 7);
@@ -153,12 +156,13 @@ public static class QuakerLevels
         int upEnemies = 0;
         if (!pvp)
         {
-            int baseCount = IsBoss(level) ? 3 + level / 2 : 4 + level;
-            if (level < 6) baseCount = (Mathf.RoundToInt(baseCount * 1.8f) + 3) * 2;                        // levels 1-6 are packed with more enemies
+            int baseCount = IsBoss(level) ? 3 + Mathf.Min(level, 16) / 2 : 4 + Mathf.Min(level, 16);
+            if (level < 6) baseCount = (Mathf.RoundToInt(baseCount * 1.8f) + 3) * 2;
+            else baseCount = Mathf.RoundToInt(baseCount * 2f) + 6;                                        // the later levels stay crowded too                        // levels 1-6 are packed with more enemies
             int ne = Mathf.Max(2, Mathf.RoundToInt(baseCount * CountMul(diff)));
             for (int k = 0; k < ne; k++) Put(rooms[1 + k % (n - 1)], 'E');
             if (IsBoss(level)) Put(rooms[n - 1], 'B');
-            if (hasStairs) upEnemies = Mathf.Max(2, Mathf.RoundToInt((2 + level / 2) * (level < 6 ? 4f : 1f) * CountMul(diff)));
+            if (hasStairs) upEnemies = Mathf.Max(2, Mathf.RoundToInt((2 + Mathf.Min(level, 16) / 2) * (level < 6 ? 4f : 1f) * CountMul(diff)));
         }
 
         var data = new LevelData();

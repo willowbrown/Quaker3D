@@ -14,6 +14,13 @@ public struct LevelTheme
         new LevelTheme { wall = new Color(.50f,.28f,.20f), mortar = new Color(.20f,.10f,.08f), floor = new Color(.34f,.24f,.20f), ceil = new Color(.22f,.13f,.10f), light = new Color(1f,.45f,.20f),  ambient = new Color(.17f,.09f,.07f), fog = new Color(.07f,.03f,.02f) },   // rust red
         new LevelTheme { wall = new Color(.30f,.34f,.45f), mortar = new Color(.12f,.14f,.20f), floor = new Color(.24f,.27f,.34f), ceil = new Color(.15f,.17f,.24f), light = new Color(.55f,.70f,1f),   ambient = new Color(.09f,.11f,.17f), fog = new Color(.03f,.04f,.07f) },   // cold blue
         new LevelTheme { wall = new Color(.55f,.45f,.30f), mortar = new Color(.25f,.20f,.12f), floor = new Color(.40f,.34f,.24f), ceil = new Color(.28f,.22f,.15f), light = new Color(1f,.70f,.30f),  ambient = new Color(.19f,.15f,.11f), fog = new Color(.08f,.06f,.04f) },   // dusty tan
+        // levels 13-24 get their own six moods
+        new LevelTheme { wall = new Color(.42f,.34f,.48f), mortar = new Color(.16f,.12f,.2f),  floor = new Color(.30f,.25f,.35f), ceil = new Color(.19f,.15f,.24f), light = new Color(.78f,.5f,1f),   ambient = new Color(.13f,.09f,.18f), fog = new Color(.05f,.03f,.08f) },   // violet crypt
+        new LevelTheme { wall = new Color(.62f,.60f,.52f), mortar = new Color(.25f,.24f,.2f),  floor = new Color(.45f,.43f,.37f), ceil = new Color(.3f,.28f,.24f),   light = new Color(1f,.9f,.6f),    ambient = new Color(.19f,.18f,.15f), fog = new Color(.08f,.075f,.06f) },  // bone white
+        new LevelTheme { wall = new Color(.22f,.42f,.34f), mortar = new Color(.08f,.17f,.13f), floor = new Color(.18f,.32f,.27f), ceil = new Color(.12f,.22f,.18f), light = new Color(.45f,1f,.7f),    ambient = new Color(.07f,.15f,.11f), fog = new Color(.02f,.06f,.045f) },  // drowned green
+        new LevelTheme { wall = new Color(.2f,.2f,.23f),   mortar = new Color(.07f,.07f,.09f), floor = new Color(.14f,.14f,.17f), ceil = new Color(.09f,.09f,.11f), light = new Color(1f,.35f,.2f),    ambient = new Color(.08f,.07f,.09f), fog = new Color(.02f,.02f,.03f) },   // black obsidian
+        new LevelTheme { wall = new Color(.55f,.14f,.16f), mortar = new Color(.2f,.05f,.06f),  floor = new Color(.34f,.12f,.13f), ceil = new Color(.22f,.07f,.08f), light = new Color(1f,.3f,.25f),    ambient = new Color(.2f,.06f,.07f),  fog = new Color(.08f,.015f,.02f) },  // blood red
+        new LevelTheme { wall = new Color(.2f,.45f,.5f),   mortar = new Color(.07f,.17f,.2f),  floor = new Color(.16f,.33f,.37f), ceil = new Color(.1f,.22f,.25f),  light = new Color(.4f,.95f,1f),    ambient = new Color(.07f,.15f,.18f), fog = new Color(.02f,.05f,.065f) },  // glacial teal
     };
 }
 

@@ -58,7 +58,7 @@ public partial class QuakerGame
                 break;
 
             case MenuPage.Single:
-                GUILayout.Label("Single Player - 12-level campaign", center);
+                GUILayout.Label("Single Player - 24-level campaign", center);
                 GUILayout.Space(6);
                 GUILayout.Label("Difficulty");
                 difficulty = (Difficulty)GUILayout.Toolbar((int)difficulty, new[] { "Easy", "Normal", "Hard" }, GUILayout.Height(40));

@@ -3,7 +3,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// Quaker 3D - a tiny Quake-style arena shooter with solo, co-op and PvP over UDP, 12 levels, 3 difficulties.
+// Quaker 3D - a tiny Quake-style arena shooter with solo, co-op and PvP over UDP, 24 levels, 3 difficulties.
 // No scene setup needed: the bootstrap below builds everything at startup.
 public static class QuakerBootstrap
 {
@@ -100,6 +100,7 @@ public partial class QuakerGame : MonoBehaviour
             else if (s == "-showcase") showcase = true;
             else if (s == "-gore") { showcase = true; gore = true; }
             else if (s == "-bosstest") bossTest = true;
+            else if (s == "-genall") genAll = true;
             else if (s == "-shot") { showcase = true; shotOnly = true; }
             else if (s == "-level" && i + 1 < a.Length) int.TryParse(a[i + 1], out startLevel);
             else if (s == "-difficulty" && i + 1 < a.Length)
@@ -197,7 +198,7 @@ public partial class QuakerGame : MonoBehaviour
         stairsOn = data.stairs;
         links.Clear();
         if (stairsOn) foreach (var L in data.links) links.Add(new RLink(L));
-        var th = LevelTheme.All[lvl % LevelTheme.All.Length];
+        var th = LevelTheme.All[lvl < 12 ? lvl % 6 : 6 + (lvl - 12) % 6];
         wallMat = Mat(Color.white, QuakerTextures.Blocks(64, lvl * 31 + 1, th.wall, th.mortar, 8, 0));
         floorMat = Mat(Color.white, QuakerTextures.Blocks(64, lvl * 31 + 2, th.floor, th.mortar * .8f, 4, 32));
         ceilMat = Mat(Color.white, QuakerTextures.Rough(64, lvl * 31 + 3, th.ceil));
@@ -390,7 +391,7 @@ public partial class QuakerGame : MonoBehaviour
     {
         // creature species is derived from the enemy's index and level, so every client builds the same one
         var type = boss ? CreatureType.Boss : UndeadMix((enemies.Count + level) % (level >= 1 ? 4 : 3));
-        float s = boss ? 2.3f + .45f * (level / 4) : type == CreatureType.Undead ? 1.6f : 1f;       // bosses are huge: 2.3 / 2.75 / 3.2 times normal size
+        float s = boss ? Mathf.Min(3.4f, 2.3f + .45f * (level / 4)) : type == CreatureType.Undead ? 1.6f : 1f;       // bosses are huge: 2.3 / 2.75 / 3.2 times normal size
         var g = new GameObject(boss ? "Boss" : type.ToString());
         g.transform.SetParent(levelRoot.transform);
         g.transform.position = p + Vector3.up * 1.1f * s;
@@ -421,7 +422,7 @@ public partial class QuakerGame : MonoBehaviour
         e.dmgMin = Mathf.Max(1, Mathf.RoundToInt(QuakerLevels.DmgMin(level) * dm));
         e.dmgMax = Mathf.Max(e.dmgMin + 1, Mathf.RoundToInt(QuakerLevels.DmgMax(level) * dm));
         e.radius = boss ? Mathf.Min(1.5f, .48f * s) : type == CreatureType.Undead ? 0.85f : 0.5f; e.reach = boss ? 1.5f * s : type == CreatureType.Hound ? 2.4f : 2.2f;
-        if (boss) e.hp = Mathf.RoundToInt(e.hp * 3.5f);
+        if (boss) e.hp = Mathf.RoundToInt(e.hp * (level == QuakerLevels.Count - 1 ? 5f : 3.5f));      // the last boss is the toughest
         e.maxHp = e.hp;
         if (type == CreatureType.Undead) { e.ranged = true; e.hp = Mathf.RoundToInt(e.hp * 1.6f); e.gunMin = Mathf.Max(1, Mathf.RoundToInt(e.dmgMin * .3f)); e.gunMax = Mathf.Max(e.gunMin + 1, Mathf.RoundToInt(e.dmgMax * .38f)); }
         enemies.Add(e);
@@ -750,7 +751,7 @@ public partial class QuakerGame : MonoBehaviour
 
     public bool CampaignComplete => mode == GameMode.Coop && phase == Phase.Over && level == QuakerLevels.Count - 1;
 
-    // After a cleared level (co-op) or a finished round (PvP) move on to the next of the 12 levels.
+    // After a cleared level (co-op) or a finished round (PvP) move on to the next of the 24 levels.
     void NextRound()
     {
         if (mode == GameMode.Coop)
