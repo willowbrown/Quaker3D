@@ -27,7 +27,10 @@ public partial class QuakerGame
             for (int l = 0; l < QuakerLevels.Count; l++)
                 foreach (bool pvp in new[] { false, true })
                 {
+                    QuakerLevels.TestSkipConnCheck = true; var old = QuakerLevels.Generate(l, pvp, Difficulty.Normal); QuakerLevels.TestSkipConnCheck = false;
+                    Debug.Log($"[Quaker] reach OLD level {l + 1} pvp={pvp} links={(old.links == null ? 0 : old.links.Count)} {QuakerLevels.CheckReach(old)}");
                     var d = QuakerLevels.Generate(l, pvp, Difficulty.Normal); int en = 0, bs = 0, pl = 0, wp = 0;
+                    Debug.Log($"[Quaker] reach NEW level {l + 1} pvp={pvp} links={(d.links == null ? 0 : d.links.Count)} {QuakerLevels.CheckReach(d)}");
                     foreach (var row in d.lower) foreach (char c in row) { if (c == 'E') en++; else if (c == 'B') bs++; else if (c == 'P' || c == 'S') pl++; else if (c >= '1' && c <= '9') wp++; }
                     foreach (var row in (d.upper ?? new string[0])) foreach (char c in row) { if (c == 'E') en++; else if (c >= '1' && c <= '9') wp++; }
                     Debug.Log($"[Quaker] gen level {l + 1} pvp={pvp} size={d.lower.Length} enemies={en} bosses={bs} spawns={pl} weapons={wp} stairs={d.stairs} links={d.links.Count} theme={(l < 12 ? l % 6 : 6 + (l - 12) % 6)}");

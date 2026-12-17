@@ -39,6 +39,44 @@ public static class QuakerLevels
     // One map = a ground floor plus (when a staircase fits) an upper floor reached by stairs.
     // Lower map chars: # wall, . floor, = stairs (floor, no items), P/S spawns, E enemy, B boss, H health, A ammo, 1-5 weapons, a-f armor.
     // Upper map chars: the same, plus w = stairwell (open, no floor: the stairs rise through it).
+    public static bool TestSkipConnCheck;                                              // test hook: turn the stair connectivity rule off
+    // Test helper: counts walkable cells that cannot be reached, and stairs whose foot cannot be reached from the start.
+    public static string CheckReach(LevelData d)
+    {
+        int s = d.lower.Length; int[] DX = { 1, -1, 0, 0 }, DY = { 0, 0, 1, -1 };
+        int bad = 0, items = 0, badStairs = 0, badUpper = 0; int px = -1, py = -1;
+        for (int y = 0; y < s; y++) for (int x = 0; x < s; x++) if (d.lower[y][x] == 'P') { px = x; py = y; }
+        var seen = new bool[s, s]; var q = new Queue<Vector2Int>(); seen[px, py] = true; q.Enqueue(new Vector2Int(px, py));
+        while (q.Count > 0)
+        {
+            var p = q.Dequeue();
+            for (int k = 0; k < 4; k++)
+            {
+                int nx = p.x + DX[k], ny = p.y + DY[k];
+                if (nx < 0 || ny < 0 || nx >= s || ny >= s || seen[nx, ny] || d.lower[ny][nx] == '#' || d.lower[ny][nx] == '=') continue;
+                seen[nx, ny] = true; q.Enqueue(new Vector2Int(nx, ny));
+            }
+        }
+        for (int y = 0; y < s; y++) for (int x = 0; x < s; x++) if (d.lower[y][x] != '#' && d.lower[y][x] != '=' && !seen[x, y]) { bad++; if (d.lower[y][x] != '.') items++; }
+        if (d.links != null) foreach (var L in d.links) if (!seen[L.x - L.dx, L.z - L.dz]) badStairs++;
+        if (d.upper != null)
+        {
+            var su = new bool[s, s]; var qu = new Queue<Vector2Int>();
+            foreach (var L in d.links) { int lx = L.x + L.len * L.dx, ly = L.z + L.len * L.dz; if (!su[lx, ly]) { su[lx, ly] = true; qu.Enqueue(new Vector2Int(lx, ly)); } }
+            while (qu.Count > 0)
+            {
+                var p = qu.Dequeue();
+                for (int k = 0; k < 4; k++)
+                {
+                    int nx = p.x + DX[k], ny = p.y + DY[k];
+                    if (nx < 0 || ny < 0 || nx >= s || ny >= s || su[nx, ny] || d.upper[ny][nx] == '#' || d.upper[ny][nx] == 'w') continue;
+                    su[nx, ny] = true; qu.Enqueue(new Vector2Int(nx, ny));
+                }
+            }
+            for (int y = 0; y < s; y++) for (int x = 0; x < s; x++) if (d.upper[y][x] != '#' && d.upper[y][x] != 'w' && !su[x, y]) badUpper++;
+        }
+        return $"strandedLower={bad} strandedItems={items} unreachableStairs={badStairs} strandedUpper={badUpper}";
+    }
     public class Link { public int x, z, dx, dz, len; public bool ramp; }       // x,z = first cell of the climb; len = cells it covers
     public class LevelData
     {
@@ -87,6 +125,27 @@ public static class QuakerLevels
         // ---- connectors: a staircase (2 cells) and a ramp (3 cells, gentler). Each is a straight run with an approach cell before it and a landing room beyond.
         int[] DX = { 1, -1, 0, 0 }, DY = { 0, 0, 1, -1 };
         var links = new List<Link>(); var used = new HashSet<Vector2Int>();
+        // True when, walking from the start room (stairs are not walkable here), every room and the foot of the stairs at (ax,ay) can be reached.
+        bool LowerConnected(int ax, int ay)
+        {
+            if (TestSkipConnCheck) return true;
+            var st = C(rooms[0]);
+            var sn = new bool[s, s]; var qq = new Queue<Vector2Int>();
+            sn[st.x, st.y] = true; qq.Enqueue(st);
+            while (qq.Count > 0)
+            {
+                var p = qq.Dequeue();
+                for (int k = 0; k < 4; k++)
+                {
+                    int nx = p.x + DX[k], ny = p.y + DY[k];
+                    if (nx < 0 || ny < 0 || nx >= s || ny >= s || sn[nx, ny] || g[nx, ny] == '#' || g[nx, ny] == '=') continue;
+                    sn[nx, ny] = true; qq.Enqueue(new Vector2Int(nx, ny));
+                }
+            }
+            if (!sn[ax, ay]) return false;
+            for (int x = 0; x < s; x++) for (int y = 0; y < s; y++) if (g[x, y] != '#' && g[x, y] != '=' && !sn[x, y]) return false;   // no pocket may be cut off
+            return true;
+        }
         for (int li = 0; li < 2; li++)
         {
             int len = li == 0 ? 3 : 5;
@@ -106,10 +165,20 @@ public static class QuakerLevels
                         if (ok) cands.Add(new Vector3Int(x, y, k));
                     }
             if (cands.Count == 0) continue;
-            var c = cands[rng.Next(cands.Count)]; int ddx = DX[c.z], ddy = DY[c.z];
-            links.Add(new Link { x = c.x, z = c.y, dx = ddx, dz = ddy, len = len, ramp = li == 1 });
-            for (int i = 0; i < len; i++) g[c.x + i * ddx, c.y + i * ddy] = '=';
-            for (int i = -1; i <= len + 2; i++) for (int l = -1; l <= 1; l++) used.Add(new Vector2Int(c.x + i * ddx - l * ddy, c.y + i * ddy + l * ddx));
+            for (int tries = 0; tries < 60 && cands.Count > 0; tries++)
+            {
+                int ci = rng.Next(cands.Count); var c = cands[ci]; cands.RemoveAt(ci);
+                int ddx = DX[c.z], ddy = DY[c.z];
+                for (int i = 0; i < len; i++) g[c.x + i * ddx, c.y + i * ddy] = '=';
+                if (!LowerConnected(c.x - ddx, c.y - ddy))                       // the stairs would cut the ground floor in two: try another spot
+                {
+                    for (int i = 0; i < len; i++) g[c.x + i * ddx, c.y + i * ddy] = '.';
+                    continue;
+                }
+                links.Add(new Link { x = c.x, z = c.y, dx = ddx, dz = ddy, len = len, ramp = li == 1 });
+                for (int i = -1; i <= len + 2; i++) for (int l = -1; l <= 1; l++) used.Add(new Vector2Int(c.x + i * ddx - l * ddy, c.y + i * ddy + l * ddx));
+                break;
+            }
         }
         bool hasStairs = links.Count > 0;
         void Put(RectInt r, char c)
