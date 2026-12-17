@@ -154,11 +154,11 @@ public static class QuakerLevels
         if (!pvp)
         {
             int baseCount = IsBoss(level) ? 3 + level / 2 : 4 + level;
-            if (level < 6) baseCount = Mathf.RoundToInt(baseCount * 1.8f) + 3;                        // levels 1-6 are packed with more enemies
+            if (level < 6) baseCount = (Mathf.RoundToInt(baseCount * 1.8f) + 3) * 2;                        // levels 1-6 are packed with more enemies
             int ne = Mathf.Max(2, Mathf.RoundToInt(baseCount * CountMul(diff)));
             for (int k = 0; k < ne; k++) Put(rooms[1 + k % (n - 1)], 'E');
             if (IsBoss(level)) Put(rooms[n - 1], 'B');
-            if (hasStairs) upEnemies = Mathf.Max(2, Mathf.RoundToInt((2 + level / 2) * (level < 6 ? 2f : 1f) * CountMul(diff)));
+            if (hasStairs) upEnemies = Mathf.Max(2, Mathf.RoundToInt((2 + level / 2) * (level < 6 ? 4f : 1f) * CountMul(diff)));
         }
 
         var data = new LevelData();
