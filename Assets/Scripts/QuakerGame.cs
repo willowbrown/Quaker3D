@@ -111,7 +111,8 @@ public partial class QuakerGame : MonoBehaviour
             else if (s == "-loadgame") loadGame = true;
             else if (s == "-quitmenu" && i + 1 < a.Length) float.TryParse(a[i + 1], out quitTestAt);
             else if (s == "-dedicated") { dedicated = true; BeginGame(NetRole.Host, i + 1 < a.Length && a[i + 1].ToLowerInvariant() == "pvp" ? GameMode.Pvp : GameMode.Coop); }
-            else if (s == "-second") secondWindow = true;                      // this copy is the second window of a host-and-join: it does not touch the saved name or IP
+            else if (s == "-dsshot" && i + 1 < a.Length) float.TryParse(a[i + 1], out dsShot);
+            else if (s == "-second") secondWindow = true;                     // this copy is the second window of a host-and-join: it does not touch the saved name or IP
             else if (s == "-hostjoin") joinSelf = true;
             else if (s == "-shot") { showcase = true; shotOnly = true; }
             else if (s == "-level" && i + 1 < a.Length) int.TryParse(a[i + 1], out startLevel);
@@ -379,7 +380,7 @@ public partial class QuakerGame : MonoBehaviour
         gun = new GameObject("Gun").AddComponent<GunView>(); gun.Init(this, cam); gun.Show(0);
     }
 
-    public bool dedicated;
+    public bool dedicated; float dsShot = -1;
     int RealPlayers { get { int n = 0; foreach (var p in players.Values) if (!p.ghost) n++; return n; } }
     float HpScale => 1f + 0.35f * Mathf.Max(0, RealPlayers - 1);      // tougher enemies with more players
 
@@ -585,6 +586,8 @@ public partial class QuakerGame : MonoBehaviour
         Time.timeScale = (role == NetRole.Offline && !bot && !showcase && !autoClear && Cursor.lockState != CursorLockMode.Locked) ? 0f : 1f;
         if (pauseMenuTest && Time.time > 1.5f && Cursor.lockState == CursorLockMode.Locked) { Cursor.lockState = CursorLockMode.None; page = MenuPage.Main; }
         PumpNet();
+        if (dsShot > 0 && Time.time > dsShot && !shotTaken) { shotTaken = true; ScreenCapture.CaptureScreenshot("F:/source/repos/q3d_ds.png"); }   // test hook: screenshot of the dedicated server window
+        if (dsShot > 0 && Time.time > dsShot + 2f) Application.Quit();
         if (showcase) ShowcaseTick();
         LocalUpdate();
         SyncAvatars();
