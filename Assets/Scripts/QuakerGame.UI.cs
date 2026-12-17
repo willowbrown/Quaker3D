@@ -110,7 +110,8 @@ public partial class QuakerGame
                     GUILayout.Space(4);
                     if (GUILayout.Button("Host Co-op  (up to 8 players)", menuBtn, GUILayout.Height(44))) BeginGame(NetRole.Host, GameMode.Coop);
                     if (GUILayout.Button("Host PvP Deathmatch  (first to " + FragLimit + ")", menuBtn, GUILayout.Height(44))) BeginGame(NetRole.Host, GameMode.Pvp);
-                    GUILayout.Space(8);
+                    joinSelf = GUILayout.Toggle(joinSelf, "  Also open a second window and join my own game", GUILayout.Height(26));
+                    GUILayout.Space(6);
                     GUILayout.Label("Games found on your network:");
                     if (lanView.Count == 0) GUILayout.Label("   Searching...  none found yet", center);
                     foreach (var lg in lanView.Take(5))

@@ -58,6 +58,21 @@ public partial class QuakerGame
         lanView = lanGames.Values.OrderBy(g => g.name).ToList();
     }
 
+    // "Host and join from one PC": open a second copy of the game, windowed, that joins this host straight away.
+    public bool joinSelf, secondWindow;
+    void LaunchSecondWindow()
+    {
+        try
+        {
+            string exe = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
+            string name = CleanName(playerName).Replace(' ', '_'); if (name.Length > 14) name = name.Substring(0, 14); name += "2";
+            var psi = new System.Diagnostics.ProcessStartInfo(exe, $"-second -join 127.0.0.1 -name {name} -screen-width 1024 -screen-height 576 -screen-fullscreen 0") { UseShellExecute = false };
+            System.Diagnostics.Process.Start(psi);
+            Debug.Log("[Quaker] opened a second window to join this game as " + name);
+        }
+        catch (Exception e) { Debug.LogWarning("[Quaker] could not open a second window: " + e.Message); }
+    }
+
     static bool IsPrivateLan(IPAddress a)
     {
         var b = a.GetAddressBytes();

@@ -83,7 +83,7 @@ public partial class QuakerGame
     // ---------------------------------------------------------------- joining
     public void BeginJoin()
     {
-        PlayerPrefs.SetString("q_name", playerName); PlayerPrefs.SetString("q_ip", joinIp);
+        if (!secondWindow) { PlayerPrefs.SetString("q_name", playerName); PlayerPrefs.SetString("q_ip", joinIp); }
         try
         {
             string s = joinIp.Trim(); int port = Port;

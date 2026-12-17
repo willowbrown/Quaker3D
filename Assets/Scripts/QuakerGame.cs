@@ -109,6 +109,8 @@ public partial class QuakerGame : MonoBehaviour
             else if (s == "-savein" && i + 1 < a.Length) { saveTest = float.TryParse(a[i + 1], out saveTestIn); }
             else if (s == "-loadgame") loadGame = true;
             else if (s == "-quitmenu" && i + 1 < a.Length) float.TryParse(a[i + 1], out quitTestAt);
+            else if (s == "-second") secondWindow = true;                       // this copy is the second window of a host-and-join: it does not touch the saved name or IP
+            else if (s == "-hostjoin") joinSelf = true;
             else if (s == "-shot") { showcase = true; shotOnly = true; }
             else if (s == "-level" && i + 1 < a.Length) int.TryParse(a[i + 1], out startLevel);
             else if (s == "-difficulty" && i + 1 < a.Length)
@@ -140,6 +142,7 @@ public partial class QuakerGame : MonoBehaviour
         if (startArmor >= 0) { players[0].armorTier = Mathf.Clamp(startArmor, 0, Armors.Count - 1); players[0].armor = Armors.All[players[0].armorTier].points; }
         if (startWeapon >= 0) SelectWeapon(Mathf.Clamp(startWeapon, 0, Weapons.Count - 1));
         if (pendingLoad != null) { ApplySave(pendingLoad); pendingLoad = null; }
+        if (r == NetRole.Host && joinSelf) LaunchSecondWindow();
     }
 
     void StartWorld()
