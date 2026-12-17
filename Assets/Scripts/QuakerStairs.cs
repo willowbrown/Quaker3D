@@ -59,6 +59,8 @@ public partial class QuakerGame
         {
             int i = v.Count; v.Add(a); v.Add(b); v.Add(c); v.Add(d); uv.Add(ua); uv.Add(ub); uv.Add(uc); uv.Add(ud);
             tri.Add(i); tri.Add(i + 1); tri.Add(i + 2); tri.Add(i); tri.Add(i + 2); tri.Add(i + 3);
+            int j = v.Count; v.Add(a); v.Add(b); v.Add(c); v.Add(d); uv.Add(ua); uv.Add(ub); uv.Add(uc); uv.Add(ud);      // the same quad facing the other way, so no side is ever see-through
+            tri.Add(j); tri.Add(j + 2); tri.Add(j + 1); tri.Add(j); tri.Add(j + 3); tri.Add(j + 2);
         }
         if (!rl.ramp)
             for (int i = 0; i < steps; i++)
@@ -76,9 +78,17 @@ public partial class QuakerGame
             Q(new Vector3(-hw, 0, 0), new Vector3(-hw, 0, run), new Vector3(-hw, UY, run), new Vector3(-hw, 0, 0), new Vector2(0, 0), new Vector2(run / Cell, 0), new Vector2(run / Cell, UY / Cell), new Vector2(0, 0));    // left wall (triangle)
             Q(new Vector3(hw, 0, 0), new Vector3(hw, UY, run), new Vector3(hw, 0, run), new Vector3(hw, 0, 0), new Vector2(0, 0), new Vector2(run / Cell, UY / Cell), new Vector2(run / Cell, 0), new Vector2(0, 0));    // right wall (triangle)
         }
+        Q(new Vector3(-hw, 0, run), new Vector3(hw, 0, run), new Vector3(hw, UY, run), new Vector3(-hw, UY, run), new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, UY / Cell), new Vector2(0, UY / Cell));      // back wall
         var mesh = new Mesh(); mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetTriangles(tri, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds();
         go.AddComponent<MeshFilter>().sharedMesh = mesh; go.AddComponent<MeshRenderer>().sharedMaterial = floorMat;
-        go.AddComponent<MeshCollider>().sharedMesh = mesh;                                // solid sides: nobody walks through the steps
+        // The whole stair body is a solid block of boxes (one per step): you cannot walk, jump or squeeze into it from any side.
+        // (A mesh collider is only solid from its front faces, which is how people got inside.)
+        int nb = rl.ramp ? 24 : steps;
+        for (int i = 0; i < nb; i++)
+        {
+            float bz0 = run * i / nb, bz1 = run * (i + 1) / nb, bh = UY * (i + 1) / nb;
+            var blk = go.AddComponent<BoxCollider>(); blk.size = new Vector3(Cell, bh, bz1 - bz0 + .02f); blk.center = new Vector3(0, bh / 2, (bz0 + bz1) / 2);
+        }
 
         // smooth walking surface (for steps it follows the front edge of the treads) plus a flat patch at the top
         float slope = UY / run, y0r = rl.ramp ? 0f : rs - .02f, tEnd = (UY - .02f - y0r) / slope;
