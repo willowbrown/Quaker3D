@@ -201,9 +201,9 @@ public partial class QuakerGame : MonoBehaviour
         floorMat = Mat(Color.white, QuakerTextures.Blocks(64, lvl * 31 + 2, th.floor, th.mortar * .8f, 4, 32));
         ceilMat = Mat(Color.white, QuakerTextures.Rough(64, lvl * 31 + 3, th.ceil));
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight = th.ambient * 2.1f;
+        RenderSettings.ambientLight = th.ambient * .85f + new Color(0f, 0.004f, 0.012f);     // much darker than before, with a cold tint
         RenderSettings.fog = true; RenderSettings.fogColor = th.fog;
-        RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogDensity = 0.024f;
+        RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogDensity = 0.042f;
         QualitySettings.pixelLightCount = 6;
 
         // ground floor in 16 m chunks so every chunk is lit by the torches near it
@@ -291,7 +291,7 @@ public partial class QuakerGame : MonoBehaviour
                         stick.transform.localRotation = Quaternion.Euler(Vector3.Cross(Vector3.up, d) * -18f); stick.GetComponent<Renderer>().sharedMaterial = woodMat;
                         flame = MakeFlame(tg.transform, new Vector3(0, .42f, 0) - d * .1f, flameMat);
                         var lg = new GameObject("TorchLight"); lg.transform.SetParent(tg.transform, false); lg.transform.localPosition = new Vector3(0, .5f, 0) - d * .7f;
-                        var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.range = 16; l.intensity = 2.1f; l.color = th.light;
+                        var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.range = 11; l.intensity = 1.5f; l.color = th.light;
                         tg.AddComponent<TorchFlicker>().Init(l, flame, 2.1f);
                     }
                     else
@@ -301,7 +301,7 @@ public partial class QuakerGame : MonoBehaviour
                         pot.transform.SetParent(tg.transform, false); pot.transform.localScale = new Vector3(.6f, .5f, .6f); pot.transform.localPosition = new Vector3(0, .5f, 0); pot.GetComponent<Renderer>().sharedMaterial = woodMat;
                         flame = MakeFlame(tg.transform, new Vector3(0, 1.25f, 0), flameMat);
                         var lg = new GameObject("TorchLight"); lg.transform.SetParent(tg.transform, false); lg.transform.localPosition = new Vector3(0, 2.4f, 0);
-                        var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.range = 16; l.intensity = 2.1f; l.color = th.light;
+                        var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.range = 11; l.intensity = 1.5f; l.color = th.light;
                         tg.AddComponent<TorchFlicker>().Init(l, flame, 2.1f);
                     }
                 }
@@ -311,10 +311,10 @@ public partial class QuakerGame : MonoBehaviour
         {
             var sl = new GameObject("LinkLight"); sl.transform.SetParent(levelRoot.transform);
             sl.transform.position = rl.origin + rl.dir * (Cell * .9f) + Vector3.up * 5f;
-            var l2 = sl.AddComponent<Light>(); l2.type = LightType.Point; l2.range = 18; l2.intensity = 2f; l2.color = th.light;
+            var l2 = sl.AddComponent<Light>(); l2.type = LightType.Point; l2.range = 12; l2.intensity = 1.4f; l2.color = th.light;
             var sl2 = new GameObject("LinkLight2"); sl2.transform.SetParent(levelRoot.transform);
             sl2.transform.position = rl.origin + rl.dir * (rl.run + Cell * .7f) + Vector3.up * (UY + 1.6f);
-            var l3 = sl2.AddComponent<Light>(); l3.type = LightType.Point; l3.range = 16; l3.intensity = 1.8f; l3.color = th.light;
+            var l3 = sl2.AddComponent<Light>(); l3.type = LightType.Point; l3.range = 11; l3.intensity = 1.3f; l3.color = th.light;
         }
         Debug.Log($"[Quaker] level {lvl + 1} '{QuakerLevels.Names[lvl]}' {w}x{h} difficulty={difficulty} enemies={enemies.Count} links={links.Count}");
     }
@@ -357,6 +357,7 @@ public partial class QuakerGame : MonoBehaviour
         foreach (var old in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None))
             if (old != cm) old.gameObject.SetActive(false);
         cam = camGo.transform; cam.SetParent(pl.transform, false); cam.localPosition = new Vector3(0, 0.7f, 0);
+        { var lan = new GameObject("Lantern").AddComponent<Light>(); lan.transform.SetParent(cam, false); lan.transform.localPosition = new Vector3(0, .1f, .3f); lan.type = LightType.Point; lan.range = 6.5f; lan.intensity = .55f; lan.color = new Color(1f, .78f, .5f); lan.shadows = LightShadows.None; }      // a faint glow around you so the dark is scary, not blind
         gun = new GameObject("Gun").AddComponent<GunView>(); gun.Init(this, cam); gun.Show(0);
     }
 

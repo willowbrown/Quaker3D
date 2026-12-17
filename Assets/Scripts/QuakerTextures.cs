@@ -196,6 +196,7 @@ public class TorchFlicker : MonoBehaviour
     void Update()
     {
         float f = .78f + .45f * Mathf.PerlinNoise(Time.time * 9f, seed) + .1f * Mathf.PerlinNoise(Time.time * 23f, seed + 7);
+        if (Mathf.PerlinNoise(Time.time * .6f, seed + 31f) > .84f) f *= .2f + .5f * Mathf.PerlinNoise(Time.time * 30f, seed);      // now and then a torch gutters almost out
         if (lamp) lamp.intensity = baseIntensity * f;
         if (flame && flame.name != "fire") flame.localScale = new Vector3(.2f, .38f * (.8f + .4f * f), .2f);
     }
