@@ -64,6 +64,7 @@ public partial class QuakerGame : MonoBehaviour
 
     void Start()
     {
+        Application.runInBackground = true;                  // a host keeps running (and announcing itself) when you alt-tab away
         QuakerSettings.Load(); nextPage = MenuPage.Main;
         playerName = PlayerPrefs.GetString("q_name", "Player" + Random.Range(10, 99));
         joinIp = PlayerPrefs.GetString("q_ip", joinIp);
@@ -550,6 +551,7 @@ public partial class QuakerGame : MonoBehaviour
     // ---------------------------------------------------------------- local player
     void Update()
     {
+        LanTick();
         if (Input.GetKeyDown(KeyCode.F11) || (Input.GetKeyDown(KeyCode.Return) && (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt))))
         {
             QuakerSettings.fullscreen = !Screen.fullScreen;

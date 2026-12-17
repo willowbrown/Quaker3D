@@ -43,7 +43,7 @@ public partial class QuakerGame
         if (page != MenuPage.Single) menuSaveRead = false;
         else if (!menuSaveRead) { menuSave = ReadSave(); menuSaveRead = true; }
         bool canSavePage = inGame && role == NetRole.Offline;
-        float w = 520, h = page == MenuPage.Multi ? 560 : page == MenuPage.Options ? 470 : page == MenuPage.Single && menuSave != null ? 480 : inGame ? (canSavePage ? 510 : 440) : 380;
+        float w = 520, h = page == MenuPage.Multi ? 640 + Mathf.Max(0, Mathf.Min(lanView.Count, 5) - 1) * 36 : page == MenuPage.Options ? 470 : page == MenuPage.Single && menuSave != null ? 480 : inGame ? (canSavePage ? 510 : 440) : 380;
         GUILayout.BeginArea(new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h), GUI.skin.box);
         GUILayout.Label("QUAKER 3D", big);
         GUILayout.Space(10);
@@ -62,7 +62,7 @@ public partial class QuakerGame
                     }
                 }
                 if (GUILayout.Button("Single Player", menuBtn, GUILayout.Height(52))) { if (inGame) QuitToMenuPage(MenuPage.Single); else page = MenuPage.Single; }
-                if (GUILayout.Button("Multiplayer", menuBtn, GUILayout.Height(52))) { if (inGame) QuitToMenuPage(MenuPage.Multi); else page = MenuPage.Multi; }
+                if (GUILayout.Button(inGame ? "Find / Join a Game" : "Multiplayer", menuBtn, GUILayout.Height(52))) { if (inGame) QuitToMenuPage(MenuPage.Multi); else page = MenuPage.Multi; }
                 if (GUILayout.Button("Options", menuBtn, GUILayout.Height(52))) page = MenuPage.Options;
                 if (GUILayout.Button("Quit", menuBtn, GUILayout.Height(52)))
                 {
@@ -108,7 +108,17 @@ public partial class QuakerGame
                     if (GUILayout.Button("Host Co-op  (up to 8 players)", menuBtn, GUILayout.Height(44))) BeginGame(NetRole.Host, GameMode.Coop);
                     if (GUILayout.Button("Host PvP Deathmatch  (first to " + FragLimit + ")", menuBtn, GUILayout.Height(44))) BeginGame(NetRole.Host, GameMode.Pvp);
                     GUILayout.Space(8);
-                    GUILayout.Label("Join a game (host IP, e.g. 192.168.1.20 or 1.2.3.4:7777):");
+                    GUILayout.Label("Games found on your network:");
+                    if (lanView.Count == 0) GUILayout.Label("   Searching...  none found yet", center);
+                    foreach (var lg in lanView.Take(5))
+                    {
+                        GUILayout.BeginHorizontal();
+                        GUILayout.Label($"{lg.name}  -  {(lg.mode == GameMode.Pvp ? "PvP" : "Co-op")}, level {lg.level + 1}, {lg.players}/{MaxPlayers}", GUILayout.Width(380));
+                        if (GUILayout.Button("Join", GUILayout.Width(100), GUILayout.Height(30))) { joinIp = lg.ep.Address + ":" + lg.ep.Port; BeginJoin(); }
+                        GUILayout.EndHorizontal();
+                    }
+                    GUILayout.Space(8);
+                    GUILayout.Label("Or type a host IP (e.g. 192.168.1.20 or 1.2.3.4:7777):");
                     joinIp = GUILayout.TextField(joinIp, 64);
                     if (GUILayout.Button("Join", menuBtn, GUILayout.Height(44))) BeginJoin();
                     GUILayout.Space(2);

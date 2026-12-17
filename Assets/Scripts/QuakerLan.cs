@@ -1,0 +1,119 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using UnityEngine;
+
+// Finding games on the local network. A host shouts "here I am" every second or so on UDP port 7778 (to the broadcast address of each
+// network it is on); the Multiplayer menu listens on that port and lists what it hears, with a Join button for each.
+public partial class QuakerGame
+{
+    public const int LanPort = 7778;
+    const byte LanAnnounce = 20;
+
+    public class LanGame { public IPEndPoint ep; public string name; public GameMode mode; public int level, players; public Difficulty diff; public float seenAt; }
+
+    readonly Dictionary<string, LanGame> lanGames = new();
+    public List<LanGame> lanView = new();                       // a snapshot for the menu (safe to read while the GUI lays out)
+    UdpClient lanListen, lanSend; float nextAnnounce, lanFind;
+    List<IPAddress> lanTargets; bool lanLogged, lanWarned;
+    MemoryStream lanMs; BinaryWriter lanBw;
+
+    void LanTick()
+    {
+        // host: announce this game
+        if (started && role == NetRole.Host && udp != null && Time.unscaledTime >= nextAnnounce)
+        {
+            nextAnnounce = Time.unscaledTime + 1.2f;
+            try { Announce(); } catch (Exception e) { if (!lanWarned) { lanWarned = true; Debug.LogWarning("[Quaker] LAN announce failed: " + e); } }
+        }
+        // menu: listen only while the Multiplayer page is open
+        bool want = !started && page == MenuPage.Multi && !connecting;
+        if (want && lanListen == null) OpenLanListener();
+        else if (!want && lanListen != null) CloseLanListener();
+        if (lanListen == null) return;
+        try
+        {
+            while (lanListen.Available > 0)
+            {
+                IPEndPoint from = null; byte[] data = lanListen.Receive(ref from);
+                if (data.Length < 3 || data[0] != Magic || data[1] != LanAnnounce) continue;
+                using var r = new BinaryReader(new MemoryStream(data, 2, data.Length - 2));
+                r.ReadByte();
+                var g = new LanGame { name = r.ReadString(), mode = (GameMode)r.ReadByte(), level = r.ReadByte(), players = r.ReadByte(), diff = (Difficulty)r.ReadByte() };
+                int port = r.ReadUInt16(); g.ep = new IPEndPoint(from.Address, port); g.seenAt = Time.unscaledTime;
+                string key = g.name + ":" + port;                                  // a host on several networks announces on each: show it once
+                if (lanGames.TryGetValue(key, out var old) && !old.ep.Address.Equals(g.ep.Address) && (IsPrivateLan(old.ep.Address) || !IsPrivateLan(g.ep.Address))) { old.seenAt = g.seenAt; old.level = g.level; old.players = g.players; continue; }
+                if (!lanGames.ContainsKey(key)) Debug.Log($"[Quaker] LAN game found: {g.name} at {g.ep} level {g.level + 1} players {g.players}");
+                lanGames[key] = g;
+            }
+        }
+        catch (Exception e) { Debug.LogWarning("[Quaker] LAN listen error: " + e.Message); }
+        foreach (var k in lanGames.Where(kv => Time.unscaledTime - kv.Value.seenAt > 4.5f).Select(kv => kv.Key).ToList()) lanGames.Remove(k);
+        lanView = lanGames.Values.OrderBy(g => g.name).ToList();
+    }
+
+    static bool IsPrivateLan(IPAddress a)
+    {
+        var b = a.GetAddressBytes();
+        return b.Length == 4 && (b[0] == 10 || (b[0] == 192 && b[1] == 168) || (b[0] == 172 && b[1] >= 16 && b[1] <= 31));
+    }
+
+    void Announce()
+    {
+        if (lanSend == null) { lanSend = new UdpClient(); lanSend.EnableBroadcast = true; lanMs = new MemoryStream(256); lanBw = new BinaryWriter(lanMs); }
+        if (lanTargets == null) lanTargets = BroadcastAddresses();
+        lanMs.SetLength(0); lanMs.Position = 0;
+        lanBw.Write(Magic); lanBw.Write(LanAnnounce);
+        lanBw.Write((byte)1); lanBw.Write(CleanName(playerName)); lanBw.Write((byte)mode); lanBw.Write((byte)level); lanBw.Write((byte)players.Count); lanBw.Write((byte)difficulty); lanBw.Write((ushort)Port);
+        foreach (var a in lanTargets)
+        {
+            try { lanSend.Send(lanMs.GetBuffer(), (int)lanMs.Length, new IPEndPoint(a, LanPort)); if (!lanLogged) Debug.Log("[Quaker] LAN announce sent to " + a); }
+            catch (Exception e) { if (!lanWarned) Debug.LogWarning("[Quaker] LAN send to " + a + " failed: " + e.Message); }
+        }
+        lanLogged = true; lanWarned = true;
+    }
+
+    // the broadcast address of every network card that is up (plus the general one)
+    static List<IPAddress> BroadcastAddresses()
+    {
+        var l = new List<IPAddress> { IPAddress.Broadcast };
+        try
+        {
+            foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (ni.OperationalStatus != OperationalStatus.Up || ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                foreach (var ua in ni.GetIPProperties().UnicastAddresses)
+                {
+                    if (ua.Address.AddressFamily != AddressFamily.InterNetwork || ua.IPv4Mask == null) continue;
+                    byte[] a = ua.Address.GetAddressBytes(), m = ua.IPv4Mask.GetAddressBytes();
+                    for (int i = 0; i < 4; i++) a[i] |= (byte)~m[i];
+                    var b = new IPAddress(a); if (!l.Contains(b)) l.Add(b);
+                }
+            }
+        }
+        catch (Exception) { }
+        return l;
+    }
+
+    void OpenLanListener()
+    {
+        try
+        {
+            lanListen = new UdpClient(AddressFamily.InterNetwork);
+            lanListen.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            lanListen.Client.Bind(new IPEndPoint(IPAddress.Any, LanPort));
+            Debug.Log("[Quaker] LAN listening on UDP " + LanPort);
+        }
+        catch (Exception e) { Debug.LogWarning("[Quaker] LAN listener failed: " + e.Message); CloseLanListener(); }
+    }
+
+    void CloseLanListener()
+    {
+        try { lanListen?.Close(); } catch (Exception) { }
+        lanListen = null; lanGames.Clear(); lanView = new List<LanGame>();
+    }
+}
