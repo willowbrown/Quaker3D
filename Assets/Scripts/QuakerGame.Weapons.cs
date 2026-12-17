@@ -159,13 +159,14 @@ public partial class QuakerGame
         BroadcastShot(p.id, from, from + dir * range, any, w);
     }
 
+    const float KillRadius = 4.9f;      // 16 feet: anyone this close to a rocket blast, in any direction, dies
     void Explode(Vector3 pt, int shooter, WeaponDef def)
     {
         foreach (var e in enemies.ToArray())
         {
             if (e.dead) continue;
             float d = Vector3.Distance(e.transform.position, pt);
-            if (d < def.splashRadius) e.Damage(Mathf.Max(1, Mathf.RoundToInt(def.splashDmg * (1f - d / def.splashRadius))), shooter);
+            if (d < def.splashRadius) e.Damage(!e.boss && d < KillRadius ? 99999 : Mathf.Max(1, Mathf.RoundToInt(def.splashDmg * (1f - d / def.splashRadius))), shooter);      // a rocket landing right next to you kills (bosses just take the blast)
         }
         if (mode != GameMode.Coop && players.TryGetValue(shooter, out var sh))
         {
@@ -175,7 +176,7 @@ public partial class QuakerGame
             {
                 if (!CanHurt(sh, q.id) || !q.alive) continue;
                 float d = Vector3.Distance(q.pos, pt);
-                if (d < rad) ApplyDamage(q.id, Mathf.Max(1, Mathf.RoundToInt(sd * (1f - d / rad))), shooter);
+                if (d < rad) ApplyDamage(q.id, d < KillRadius * (rad / def.splashRadius) ? 99999 : Mathf.Max(1, Mathf.RoundToInt(sd * (1f - d / rad))), shooter);      // close to the blast: dead
             }
         }
     }
