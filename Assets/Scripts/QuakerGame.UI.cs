@@ -43,7 +43,7 @@ public partial class QuakerGame
         if (page != MenuPage.Single) menuSaveRead = false;
         else if (!menuSaveRead) { menuSave = ReadSave(); menuSaveRead = true; }
         bool canSavePage = inGame && role == NetRole.Offline;
-        float w = 520, h = page == MenuPage.Multi ? 640 + Mathf.Max(0, Mathf.Min(lanView.Count, 5) - 1) * 36 + (LobbyOn ? 110 + Mathf.Max(0, inetGames.Length - 1) * 36 : 0) : page == MenuPage.Options ? 470 : page == MenuPage.Single && menuSave != null ? 480 : inGame ? (canSavePage ? 510 : 440) : 380;
+        float w = 520, h = page == MenuPage.Multi ? 640 + Mathf.Max(0, Mathf.Min(lanView.Count, 5) - 1) * 36 : page == MenuPage.Options ? 470 : page == MenuPage.Single && menuSave != null ? 480 : inGame ? (canSavePage ? 510 : 440) : 380;
         h = Mathf.Min(h, Screen.height - 20);                                   // small windows: the Multiplayer page scrolls
         GUILayout.BeginArea(new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h), GUI.skin.box);
         GUILayout.Label("QUAKER 3D", big);
@@ -110,11 +110,6 @@ public partial class QuakerGame
                     GUILayout.Space(4);
                     if (GUILayout.Button("Host Co-op  (up to 8 players)", menuBtn, GUILayout.Height(44))) BeginGame(NetRole.Host, GameMode.Coop);
                     if (GUILayout.Button("Host PvP Deathmatch  (first to " + FragLimit + ")", menuBtn, GUILayout.Height(44))) BeginGame(NetRole.Host, GameMode.Pvp);
-                    if (LobbyOn)
-                    {
-                        listOnline = GUILayout.Toggle(listOnline, "  List my game on the internet", GUILayout.Height(26));
-                        GUILayout.Label("   Shares your public IP. Needs UDP port 7777 forwarded on your router.");
-                    }
                     GUILayout.Space(8);
                     GUILayout.Label("Games found on your network:");
                     if (lanView.Count == 0) GUILayout.Label("   Searching...  none found yet", center);
@@ -124,20 +119,6 @@ public partial class QuakerGame
                         GUILayout.Label($"{lg.name}  -  {(lg.mode == GameMode.Pvp ? "PvP" : "Co-op")}, level {lg.level + 1}, {lg.players}/{MaxPlayers}", GUILayout.Width(380));
                         if (GUILayout.Button("Join", GUILayout.Width(100), GUILayout.Height(30))) { joinIp = lg.ep.Address + ":" + lg.ep.Port; BeginJoin(); }
                         GUILayout.EndHorizontal();
-                    }
-                    if (LobbyOn)
-                    {
-                        GUILayout.Space(6);
-                        GUILayout.Label("Games on the internet:");
-                        if (inetStatus.Length > 0) GUILayout.Label("   " + inetStatus, center);
-                        else if (inetGames.Length == 0) GUILayout.Label("   None open right now", center);
-                        foreach (var ig in inetGames)
-                        {
-                            GUILayout.BeginHorizontal();
-                            GUILayout.Label($"{ig.name}  -  {(ig.mode == 1 ? "PvP" : "Co-op")}, level {ig.level + 1}, {ig.players}/{MaxPlayers}", GUILayout.Width(380));
-                            if (GUILayout.Button("Join", GUILayout.Width(100), GUILayout.Height(30))) { joinIp = ig.ip + ":" + ig.port; BeginJoin(); }
-                            GUILayout.EndHorizontal();
-                        }
                     }
                     GUILayout.Space(8);
                     GUILayout.Label("Or type a host IP (e.g. 192.168.1.20 or 1.2.3.4:7777):");
