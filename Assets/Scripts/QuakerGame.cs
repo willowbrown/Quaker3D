@@ -101,6 +101,8 @@ public partial class QuakerGame : MonoBehaviour
             else if (s == "-gore") { showcase = true; gore = true; }
             else if (s == "-bosstest") bossTest = true;
             else if (s == "-genall") genAll = true;
+            else if (s == "-savein" && i + 1 < a.Length) { saveTest = float.TryParse(a[i + 1], out saveTestIn); }
+            else if (s == "-loadgame") loadGame = true;
             else if (s == "-shot") { showcase = true; shotOnly = true; }
             else if (s == "-level" && i + 1 < a.Length) int.TryParse(a[i + 1], out startLevel);
             else if (s == "-difficulty" && i + 1 < a.Length)
@@ -113,7 +115,7 @@ public partial class QuakerGame : MonoBehaviour
         for (int i = 0; i < a.Length; i++)
         {
             string s = a[i].ToLowerInvariant();
-            if (s == "-solo") BeginGame(NetRole.Offline, GameMode.Coop);
+            if (s == "-solo") { if (loadGame) LoadGame(); else BeginGame(NetRole.Offline, GameMode.Coop); }
             else if (s == "-host") BeginGame(NetRole.Host, i + 1 < a.Length && a[i + 1].ToLowerInvariant() == "pvp" ? GameMode.Pvp : GameMode.Coop);
             else if (s == "-join" && i + 1 < a.Length) { joinIp = a[i + 1]; BeginJoin(); }
         }
@@ -131,6 +133,7 @@ public partial class QuakerGame : MonoBehaviour
         if (giveAll) { players[0].owned = 1023; for (int k = 0; k < Weapons.Count; k++) players[0].ammos[k] = Weapons.All[k].maxAmmo; lastOwned = 1023; }
         if (startArmor >= 0) { players[0].armorTier = Mathf.Clamp(startArmor, 0, Armors.Count - 1); players[0].armor = Armors.All[players[0].armorTier].points; }
         if (startWeapon >= 0) SelectWeapon(Mathf.Clamp(startWeapon, 0, Weapons.Count - 1));
+        if (pendingLoad != null) { ApplySave(pendingLoad); pendingLoad = null; }
     }
 
     void StartWorld()
@@ -614,7 +617,8 @@ public partial class QuakerGame : MonoBehaviour
         ps.pos = cc.transform.position; ps.yaw = yaw; ps.pitch = pitch;
 
         if (Input.GetKeyDown(KeyCode.M) && ps.alive) mapMode = (mapMode + 1) % 3;
-        UpdateAutomap(ps); BossTestTick(ps);
+        UpdateAutomap(ps); BossTestTick(ps); SaveTestTick(ps);
+        if (Input.GetKeyDown(KeyCode.F5) && role == NetRole.Offline && !bot) SaveGame();                 // quick save
         WeaponInput(ps);
         if (gun) gun.SetVisible(ps.alive);
         var wd = Weapons.All[cur];

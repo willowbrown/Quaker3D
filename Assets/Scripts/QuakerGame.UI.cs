@@ -21,7 +21,15 @@ public partial class QuakerGame
     {
         EnsureStyles();
         if (!started) DrawMenu(); else { DrawHud(); }
+        if (Time.unscaledTime < saveMsgUntil)
+        {
+            var st = new GUIStyle(big) { fontSize = 30 };
+            GUI.color = Color.black; GUI.Label(new Rect(2, Screen.height * .14f + 2, Screen.width, 50), saveMsg, st);
+            GUI.color = new Color(1f, .85f, .4f); GUI.Label(new Rect(0, Screen.height * .14f, Screen.width, 50), saveMsg, st); GUI.color = Color.white;
+        }
     }
+    SaveData menuSave; bool menuSaveRead;
+    static readonly string[] DiffNames = { "Easy", "Normal", "Hard" };
 
     enum MenuPage { Main, Single, Multi, Options }
     static MenuPage nextPage = MenuPage.Main; MenuPage page = nextPage; int optTab; GUIStyle menuBtn;
@@ -32,7 +40,10 @@ public partial class QuakerGame
         if (connecting) page = MenuPage.Multi;
         bool inGame = started;
         if (inGame) { GUI.color = new Color(0, 0, 0, .55f); GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture); GUI.color = Color.white; }
-        float w = 520, h = page == MenuPage.Multi ? 560 : page == MenuPage.Options ? 470 : inGame ? 440 : 380;
+        if (page != MenuPage.Single) menuSaveRead = false;
+        else if (!menuSaveRead) { menuSave = ReadSave(); menuSaveRead = true; }
+        bool canSavePage = inGame && role == NetRole.Offline;
+        float w = 520, h = page == MenuPage.Multi ? 560 : page == MenuPage.Options ? 470 : page == MenuPage.Single && menuSave != null ? 480 : inGame ? (canSavePage ? 510 : 440) : 380;
         GUILayout.BeginArea(new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h), GUI.skin.box);
         GUILayout.Label("QUAKER 3D", big);
         GUILayout.Space(10);
@@ -43,6 +54,12 @@ public partial class QuakerGame
                 {
                     GUILayout.Label(role == NetRole.Offline ? "GAME PAUSED" : "GAME IN PROGRESS", center);
                     if (GUILayout.Button("Resume Game", menuBtn, GUILayout.Height(52))) Cursor.lockState = CursorLockMode.Locked;
+                    if (canSavePage)
+                    {
+                        GUI.enabled = CanSave;
+                        if (GUILayout.Button("Save Game   [F5]", menuBtn, GUILayout.Height(52))) SaveGame();
+                        GUI.enabled = true;
+                    }
                 }
                 if (GUILayout.Button("Single Player", menuBtn, GUILayout.Height(52))) { if (inGame) QuitToMenuPage(MenuPage.Single); else page = MenuPage.Single; }
                 if (GUILayout.Button("Multiplayer", menuBtn, GUILayout.Height(52))) { if (inGame) QuitToMenuPage(MenuPage.Multi); else page = MenuPage.Multi; }
@@ -63,7 +80,13 @@ public partial class QuakerGame
                 GUILayout.Label("Difficulty");
                 difficulty = (Difficulty)GUILayout.Toolbar((int)difficulty, new[] { "Easy", "Normal", "Hard" }, GUILayout.Height(40));
                 GUILayout.Space(14);
-                if (GUILayout.Button("Start Campaign", menuBtn, GUILayout.Height(52))) BeginGame(NetRole.Offline, GameMode.Coop);
+                if (menuSave != null)
+                {
+                    GUILayout.Label($"Saved game: level {menuSave.level + 1}, {menuSave.levelName?.Replace("  [BOSS]", "").Replace("  [FINAL BOSS]", "")}\n{DiffNames[Mathf.Clamp(menuSave.difficulty, 0, 2)]}  -  {menuSave.stamp}", center);
+                    if (GUILayout.Button("Continue Saved Game", menuBtn, GUILayout.Height(52))) LoadGame();
+                    GUILayout.Space(4);
+                }
+                if (GUILayout.Button(menuSave != null ? "New Campaign" : "Start Campaign", menuBtn, GUILayout.Height(52))) BeginGame(NetRole.Offline, GameMode.Coop);
                 if (GUILayout.Button("Back", menuBtn, GUILayout.Height(44))) page = MenuPage.Main;
                 break;
 
