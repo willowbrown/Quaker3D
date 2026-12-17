@@ -184,6 +184,6 @@ public partial class QuakerGame
             pitch = 85f; rjMax = Mathf.Max(rjMax, ps.pos.y); if (Time.frameCount % 45 == 0) Debug.Log($"[Quaker] RJ: y={ps.pos.y:0.0} max={rjMax:0.0} at ({ps.pos.x:0},{ps.pos.z:0})");
             if (t - rjT0 > 4f) { rjStage = 3; Debug.Log($"[Quaker] RJ: highest point y={rjMax:0.0} (roofs are at {WallH + RoofLift:0.0})"); Teleport(new Vector3(8f * Cell, WallH + RoofLift + 1.2f, 20f * Cell)); }
         }
-        else if (rjStage == 3) { yaw = 90f; pitch = 6f; }
+        else if (rjStage == 3) { yaw = 90f; pitch = 10f; nextFire = t + 100f; }
     }
 }
