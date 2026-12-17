@@ -15,7 +15,10 @@ public class PlayerAvatar : MonoBehaviour
 public class Enemy : MonoBehaviour
 {
     public QuakerGame game; public CreatureRig rig; public Vector3 home;
-    public int hp = 60; public bool dead, boss;
+    public int hp = 60, maxHp = 60, netPct = 100; public bool dead, boss;
+    public int Pct => game.role == NetRole.Client ? netPct : Mathf.Clamp(Mathf.CeilToInt(100f * hp / Mathf.Max(1, maxHp)), 0, 100);
+    float nextSlam, nextBall, ballAt; int ballsLeft; bool roared;
+    bool Enraged => boss && hp < maxHp * .4f;
     public float speed = 3.5f, radius = 0.5f, reach = 2.2f, yOff = 1.1f, scale = 1f;
     public bool ranged; public int gunMin = 1, gunMax = 3; int burstLeft; static bool loggedHit; float nextShot, restUntil;
     public int dmgMin = 8, dmgMax = 14;
@@ -59,6 +62,7 @@ public class Enemy : MonoBehaviour
             see = !Physics.Linecast(transform.position, new Vector3(goal.x, transform.position.y, goal.z), ~0, QueryTriggerInteraction.Ignore);
         if (!see || d > 40 || d < 0.01f) { SnapToFloor(); return; }
         transform.rotation = Quaternion.LookRotation(to.normalized);
+        if (boss && sameFloor) BossAttacks(tgt, d);
         if (ranged && sameFloor && d < 32f)
         {
             Minigun(tgt);
@@ -66,7 +70,7 @@ public class Enemy : MonoBehaviour
         }
         if (!sameFloor || d > reach)
         {
-            Vector3 step = to.normalized * speed * Time.deltaTime;
+            Vector3 step = to.normalized * speed * (Enraged ? 1.35f : 1f) * Time.deltaTime;
             if (!Physics.SphereCast(transform.position, radius, to.normalized, out _, step.magnitude + .1f, ~0, QueryTriggerInteraction.Ignore))
                 transform.position += step;
         }
@@ -76,6 +80,26 @@ public class Enemy : MonoBehaviour
             game.ApplyDamage(tgt.id, Random.Range(dmgMin, dmgMax + 1), -1);
         }
         SnapToFloor();
+    }
+
+    // The boss: a roar when it first sees you, a ground stomp when you are close, volleys of three fireballs when you are not.
+    void BossAttacks(PlayerState tgt, float d)
+    {
+        float t = Time.time, rage = Enraged ? .6f : 1f;
+        if (!roared && d < 34f) { roared = true; nextSlam = t + 2.5f; nextBall = t + 1.6f; Sfx.Play(Sfx.Death, transform.position, 1f); game.ShakeCam(transform.position, .5f); }
+        if (!roared) return;
+        if (t >= nextSlam && d < 8f + scale * 1.6f) { nextSlam = t + 5.5f * rage; game.BossSlam(this); return; }
+        if (ballsLeft > 0)
+        {
+            if (t < ballAt) return;
+            ballsLeft--; ballAt = t + .35f;
+            Vector3 from = transform.position + Vector3.up * .5f * scale + transform.forward * 1.5f * scale, aim = tgt.pos;
+            bool hit = Random.value < .65f; Vector3 to = hit ? aim : aim + Random.insideUnitSphere * 2.6f;
+            if (Physics.Linecast(from, aim, out var h, ~0, QueryTriggerInteraction.Ignore) && h.collider.GetComponentInParent<PlayerAvatar>() == null && h.collider.GetComponentInParent<Enemy>() == null) { to = h.point; hit = false; }
+            game.BroadcastShot(-1, from, to, hit, 3); if (ballsLeft == 2) Debug.Log("[Quaker] boss fireball volley hit=" + hit);
+            if (hit) game.ApplyDamage(tgt.id, Random.Range(dmgMin, dmgMax + 1), -1);
+        }
+        else if (t >= nextBall && d > 7f && d < 36f) { ballsLeft = 3; ballAt = t; nextBall = t + 4.2f * rage; }
     }
 
     // Undead soldiers: a spin-up, then a long burst from the minigun, then a short rest. Half the rounds find you.
@@ -108,7 +132,7 @@ public class Enemy : MonoBehaviour
     {
         if (dead) return;
         hp -= dmg; rig.SetFlash(true); flash = .1f;
-        if (hp <= 0) { dead = true; game.SpawnGibs(transform.position, rig.gibColor, boss ? 2.2f : 1f); game.SpawnCorpse(rig, transform.position, boss ? 2.2f : 1f); gameObject.SetActive(false); game.EnemyKilled(killer); }
+        if (hp <= 0) { dead = true; game.SpawnGibs(transform.position, rig.gibColor, boss ? scale * 1.2f : 1f); game.SpawnCorpse(rig, transform.position, boss ? scale * 1.2f : 1f); gameObject.SetActive(false); game.EnemyKilled(killer); }
     }
 }
 

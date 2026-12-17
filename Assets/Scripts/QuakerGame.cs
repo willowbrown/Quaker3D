@@ -99,6 +99,7 @@ public partial class QuakerGame : MonoBehaviour
             else if (s == "-weapon" && i + 1 < a.Length) int.TryParse(a[i + 1], out startWeapon);
             else if (s == "-showcase") showcase = true;
             else if (s == "-gore") { showcase = true; gore = true; }
+            else if (s == "-bosstest") bossTest = true;
             else if (s == "-shot") { showcase = true; shotOnly = true; }
             else if (s == "-level" && i + 1 < a.Length) int.TryParse(a[i + 1], out startLevel);
             else if (s == "-difficulty" && i + 1 < a.Length)
@@ -356,7 +357,7 @@ public partial class QuakerGame : MonoBehaviour
         cm.clearFlags = CameraClearFlags.SolidColor; cm.backgroundColor = Color.black;
         foreach (var old in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None))
             if (old != cm) old.gameObject.SetActive(false);
-        cam = camGo.transform; cam.SetParent(pl.transform, false); cam.localPosition = new Vector3(0, 0.7f, 0);
+        camGo.AddComponent<CamShake>(); cam = camGo.transform; cam.SetParent(pl.transform, false); cam.localPosition = new Vector3(0, 0.7f, 0);
         { var lan = new GameObject("Lantern").AddComponent<Light>(); lan.transform.SetParent(cam, false); lan.transform.localPosition = new Vector3(0, .1f, .3f); lan.type = LightType.Point; lan.range = 6.5f; lan.intensity = .55f; lan.color = new Color(1f, .78f, .5f); lan.shadows = LightShadows.None; }      // a faint glow around you so the dark is scary, not blind
         gun = new GameObject("Gun").AddComponent<GunView>(); gun.Init(this, cam); gun.Show(0);
     }
@@ -389,7 +390,7 @@ public partial class QuakerGame : MonoBehaviour
     {
         // creature species is derived from the enemy's index and level, so every client builds the same one
         var type = boss ? CreatureType.Boss : UndeadMix((enemies.Count + level) % (level >= 1 ? 4 : 3));
-        float s = boss ? 1.7f : type == CreatureType.Undead ? 1.6f : 1f;
+        float s = boss ? 2.3f + .45f * (level / 4) : type == CreatureType.Undead ? 1.6f : 1f;       // bosses are huge: 2.3 / 2.75 / 3.2 times normal size
         var g = new GameObject(boss ? "Boss" : type.ToString());
         g.transform.SetParent(levelRoot.transform);
         g.transform.position = p + Vector3.up * 1.1f * s;
@@ -419,7 +420,9 @@ public partial class QuakerGame : MonoBehaviour
         float dm = QuakerLevels.DamageMul(difficulty) * (boss ? 1.8f : 1f);
         e.dmgMin = Mathf.Max(1, Mathf.RoundToInt(QuakerLevels.DmgMin(level) * dm));
         e.dmgMax = Mathf.Max(e.dmgMin + 1, Mathf.RoundToInt(QuakerLevels.DmgMax(level) * dm));
-        e.radius = boss ? 0.9f : type == CreatureType.Undead ? 0.85f : 0.5f; e.reach = boss ? 3.4f : type == CreatureType.Hound ? 2.4f : 2.2f;
+        e.radius = boss ? Mathf.Min(1.5f, .48f * s) : type == CreatureType.Undead ? 0.85f : 0.5f; e.reach = boss ? 1.5f * s : type == CreatureType.Hound ? 2.4f : 2.2f;
+        if (boss) e.hp = Mathf.RoundToInt(e.hp * 3.5f);
+        e.maxHp = e.hp;
         if (type == CreatureType.Undead) { e.ranged = true; e.hp = Mathf.RoundToInt(e.hp * 1.6f); e.gunMin = Mathf.Max(1, Mathf.RoundToInt(e.dmgMin * .3f)); e.gunMax = Mathf.Max(e.gunMin + 1, Mathf.RoundToInt(e.dmgMax * .38f)); }
         enemies.Add(e);
     }
@@ -493,7 +496,7 @@ public partial class QuakerGame : MonoBehaviour
             for (int i = 0; i < types.Length; i++)
             {
                 var g = new GameObject(types[i].ToString());
-                float sc = types[i] == CreatureType.Boss ? 1.7f : types[i] == CreatureType.Undead ? 1.6f : 1f;
+                float sc = types[i] == CreatureType.Boss ? 2.3f : types[i] == CreatureType.Undead ? 1.6f : 1f;
                 g.transform.position = o + new Vector3((i - 2.5f) * 3.6f, 1.1f * sc, 8);
                 g.transform.rotation = Quaternion.Euler(0, 180 + (i - 2) * -12f, 0);
                 CreatureBuilder.Build(this, types[i], g.transform, skins[i], sc); showObjs.Add(g);
@@ -610,7 +613,7 @@ public partial class QuakerGame : MonoBehaviour
         ps.pos = cc.transform.position; ps.yaw = yaw; ps.pitch = pitch;
 
         if (Input.GetKeyDown(KeyCode.M) && ps.alive) mapMode = (mapMode + 1) % 3;
-        UpdateAutomap(ps);
+        UpdateAutomap(ps); BossTestTick(ps);
         WeaponInput(ps);
         if (gun) gun.SetVisible(ps.alive);
         var wd = Weapons.All[cur];

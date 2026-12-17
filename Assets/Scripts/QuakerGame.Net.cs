@@ -240,7 +240,7 @@ public partial class QuakerGame
             w.Write((short)p.armor); w.Write((sbyte)p.armorTier);
         }
         w.Write((byte)enemies.Count);
-        foreach (var e in enemies) { w.Write(!e.dead); W(w, e.transform.position); w.Write(e.transform.eulerAngles.y); }
+        foreach (var e in enemies) { w.Write(!e.dead); W(w, e.transform.position); w.Write(e.transform.eulerAngles.y); w.Write((byte)e.Pct); }
         w.Write((byte)pickups.Count);
         foreach (var pk in pickups) w.Write(pk.gameObject.activeSelf);
         w.Write((byte)drops.Count); foreach (var d in drops) w.Write((short)d.cell);
@@ -308,11 +308,11 @@ public partial class QuakerGame
         int en = r.ReadByte();
         for (int i = 0; i < en; i++)
         {
-            bool alive = r.ReadBoolean(); Vector3 pos = RV(r); float yw = r.ReadSingle();
+            bool alive = r.ReadBoolean(); Vector3 pos = RV(r); float yw = r.ReadSingle(); int pct = r.ReadByte();
             if (i >= enemies.Count) continue;
-            var e = enemies[i]; e.netPos = pos; e.netYaw = yw;
+            var e = enemies[i]; e.netPos = pos; e.netYaw = yw; e.netPct = pct;
             if (e.dead && alive) { e.dead = false; e.transform.position = pos; e.gameObject.SetActive(true); }
-            else if (!e.dead && !alive) { e.dead = true; SpawnGibs(e.transform.position, e.rig.gibColor, e.boss ? 2.2f : 1f); SpawnCorpse(e.rig, e.transform.position, e.boss ? 2.2f : 1f); e.gameObject.SetActive(false); }
+            else if (!e.dead && !alive) { e.dead = true; SpawnGibs(e.transform.position, e.rig.gibColor, e.boss ? e.scale * 1.2f : 1f); SpawnCorpse(e.rig, e.transform.position, e.boss ? e.scale * 1.2f : 1f); e.gameObject.SetActive(false); }
         }
         int pn = r.ReadByte(); var onFlags = new bool[pn];
         for (int i = 0; i < pn; i++) onFlags[i] = r.ReadBoolean();
