@@ -18,7 +18,7 @@ public partial class QuakerGame
             if (f == 1 && map2 == null) continue;
             mapTex[f] = new Texture2D(w + MapPad * 2, h + MapPad * 2, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
             mapSeen[f] = new bool[w, h]; mapDirty[f] = true;
-            if (mapAll) for (int z = 0; z < h; z++) for (int x = 0; x < w; x++) mapSeen[f][x, z] = true;
+            if (mapAll || outdoor) for (int z = 0; z < h; z++) for (int x = 0; x < w; x++) mapSeen[f][x, z] = true;
         }
         if (arrowTex == null)
         {

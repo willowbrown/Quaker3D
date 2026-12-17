@@ -123,6 +123,7 @@ public partial class QuakerGame
                         ti = GUILayout.Toolbar(ti < 0 ? 2 : ti, new[] { "None", "5m", "10m", "20m" }, GUILayout.Height(26)); tmMinutes = timeOpt[ti];
                         GUILayout.EndHorizontal();
                         tmFriendly = GUILayout.Toggle(tmFriendly, "  Team Battle friendly fire", GUILayout.Height(24));
+                        tmField = GUILayout.Toggle(tmField, "  Team Battle map: outdoor Open Field", GUILayout.Height(24));
                     }
                     joinSelf = GUILayout.Toggle(joinSelf, "  Also open a second window and join my game", GUILayout.Height(26));
                     if (GUILayout.Button("Dedicated Server  (Co-op)", menuBtn, GUILayout.Height(36))) { dedicated = true; BeginGame(NetRole.Host, GameMode.Coop); }
@@ -284,7 +285,7 @@ public partial class QuakerGame
         if (mode == GameMode.Team) DrawTeamHud(ps, sc);
         GUI.Label(new Rect(20, 10, 600, 40), top, small);
         DrawAutomap(sc); DrawBossBar(sc);
-        string lvl = $"LEVEL {level + 1}/{QuakerLevels.Count}  {QuakerLevels.Names[level]}" + (mode == GameMode.Coop ? $"  [{difficulty}]" : "");
+        string lvl = (outdoor ? "" : $"LEVEL {level + 1}/{QuakerLevels.Count}  ") + QuakerLevels.Names[level] + (mode == GameMode.Coop ? $"  [{difficulty}]" : "");
         GUI.Label(new Rect(Screen.width - 760, 10, 740, 40), lvl, new GUIStyle(small) { alignment = TextAnchor.UpperRight, fontSize = 22 });
         string info = role == NetRole.Host ? hostInfo : role == NetRole.Client ? "Connected  |  " + players.Count + " players" : "Solo";
         if (mode == GameMode.Team) GUI.Label(new Rect(20, 46, 300, 60), "Team Battle\n[C] class  [Tab] scores  [Esc] menu", GUI.skin.label);      // short, so it stays clear of the team scores

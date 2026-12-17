@@ -9,6 +9,7 @@ public enum Difficulty : byte { Easy = 0, Normal = 1, Hard = 2 }
 public static class QuakerLevels
 {
     public const int Count = 24;
+    public const int Outdoor = 24;                              // the Open Field map, for Team Battle only (not part of the 24-level campaign)
 
     public static readonly string[] Names =
     {
@@ -17,7 +18,8 @@ public static class QuakerLevels
         "Shadow Maze", "Crimson Halls", "Void Gate", "The Overlord  [BOSS]",
         "Violet Crypt", "Bone Ossuary", "Sunken Temple", "Gargoyle Keep  [BOSS]",
         "Blood Aqueduct", "Frostbitten Mines", "Haunted Armory", "Doom Spire  [BOSS]",
-        "Nightmare Warren", "Black Cathedral", "Abyssal Gate", "The Dread Emperor  [FINAL BOSS]"
+        "Nightmare Warren", "Black Cathedral", "Abyssal Gate", "The Dread Emperor  [FINAL BOSS]",
+        "Open Field"
     };
 
     public static bool IsBoss(int l) => l % 4 == 3;
@@ -80,11 +82,13 @@ public static class QuakerLevels
     public class Link { public int x, z, dx, dz, len; public bool ramp; }       // x,z = first cell of the climb; len = cells it covers
     public class LevelData
     {
-        public string[] lower, upper; public bool stairs;
+        public string[] lower, upper; public bool stairs, outdoor;
+        public bool[,] roof; public List<OutdoorMap.Prop> crates;
         public List<Link> links = new List<Link>();
     }
     public static LevelData Generate(int level, bool pvp, Difficulty diff)
     {
+        if (level == Outdoor) { var od = new LevelData { outdoor = true }; od.lower = OutdoorMap.Build(out od.roof, out od.crates); return od; }
         var rng = new System.Random(level * 7919 + 13);
         int s = 21 + 2 * ((Mathf.Min(level, 17) * 9) / 11);                // 21 .. 47 cells, always odd
         var g = new char[s, s];

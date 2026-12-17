@@ -340,7 +340,7 @@ public partial class QuakerGame
         if (def.kind == 5) { SpawnBolt(from, to, hit, shooter, w); return; }
         if (shooter == -1 && w == 3) ShakeCam(to, len < .1f ? .45f : .08f);      // the boss stomping or hurling fire
         Sfx.Play(w == 8 ? Sfx.Minigun : Sfx.Shot0 + Mathf.Clamp(w, 0, Weapons.Count - 1), from);
-        if (def.kind == 1) Sfx.Play(Sfx.Explosion, to);
+        if (def.kind == 1) { Sfx.Play(Sfx.Explosion, to); BlastPush(to, shooter, def); }
         // shots leave the end of the barrel: your own gun model, or the rifle of the soldier who fired
         Vector3 start = from + d / len * 0.6f + Vector3.down * 0.25f;
         if (shooter == localId && gun != null) start = gun.Muzzle(w);

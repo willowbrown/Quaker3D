@@ -114,19 +114,20 @@ public partial class QuakerGame : MonoBehaviour
             else if (s == "-quitmenu" && i + 1 < a.Length) float.TryParse(a[i + 1], out quitTestAt);
             else if (s == "-class" && i + 1 < a.Length) int.TryParse(a[i + 1], out botClass);
             else if (s == "-tmtest") tmTest = true;
+            else if (s == "-rjtest") rjTest = true;
             else if (s == "-dedicated") { dedicated = true; BeginGame(NetRole.Host, ModeArg(a, i)); }
             else if (s == "-dsshot" && i + 1 < a.Length) float.TryParse(a[i + 1], out dsShot);
             else if (s == "-second") secondWindow = true;                     // this copy is the second window of a host-and-join: it does not touch the saved name or IP
             else if (s == "-hostjoin") joinSelf = true;
             else if (s == "-shot") { showcase = true; shotOnly = true; }
-            else if (s == "-level" && i + 1 < a.Length) int.TryParse(a[i + 1], out startLevel);
+            else if (s == "-level" && i + 1 < a.Length) { int.TryParse(a[i + 1], out startLevel); levelGiven = true; }
             else if (s == "-difficulty" && i + 1 < a.Length)
             {
                 string d = a[i + 1].ToLowerInvariant();
                 difficulty = d.StartsWith("e") ? Difficulty.Easy : d.StartsWith("h") ? Difficulty.Hard : Difficulty.Normal;
             }
         }
-        level = Mathf.Clamp(startLevel - 1, 0, QuakerLevels.Count - 1);
+        if (!started) level = Mathf.Clamp(startLevel - 1, 0, QuakerLevels.Outdoor);          // level 25 is the Open Field
         for (int i = 0; i < a.Length; i++)
         {
             string s = a[i].ToLowerInvariant();
@@ -145,6 +146,8 @@ public partial class QuakerGame : MonoBehaviour
         dedicated = dedicated && r == NetRole.Host;
         players[0] = new PlayerState { id = 0, name = dedicated ? "Server" : CleanName(playerName), ghost = dedicated };
         if (m == GameMode.Team) players[0].team = 0;
+        if (m == GameMode.Team && tmField && !levelGiven) level = QuakerLevels.Outdoor;
+        else if (m != GameMode.Team && level >= QuakerLevels.Count) level = 0;
         StartWorld();
         Respawn(players[0]);
         if (dedicated) { Application.targetFrameRate = 30; QualitySettings.vSyncCount = 0; Debug.Log("[Quaker] dedicated server running on UDP " + Port); }
@@ -228,10 +231,12 @@ public partial class QuakerGame : MonoBehaviour
         var data = QuakerLevels.Generate(lvl, mode != GameMode.Coop, difficulty);
         map = data.lower; map2 = data.stairs ? data.upper : null;
         int h = map.Length, w = map[0].Length;
-        stairsOn = data.stairs;
+        stairsOn = data.stairs; outdoor = data.outdoor;
+        outFlag[0] = outFlag[1] = Vector3.zero; outSpawn[0].Clear(); outSpawn[1].Clear();
+        if (cam) { var cmr = cam.GetComponent<Camera>(); if (cmr) { cmr.backgroundColor = Color.black; cmr.farClipPlane = 200; } }
         links.Clear();
         if (stairsOn) foreach (var L in data.links) links.Add(new RLink(L));
-        var th = LevelTheme.All[lvl < 12 ? lvl % 6 : 6 + (lvl - 12) % 6];
+        var th = outdoor ? OutdoorTheme : LevelTheme.All[lvl < 12 ? lvl % 6 : 6 + (lvl - 12) % 6];
         wallMat = Mat(Color.white, QuakerTextures.Blocks(64, lvl * 31 + 1, th.wall, th.mortar, 8, 0));
         floorMat = Mat(Color.white, QuakerTextures.Blocks(64, lvl * 31 + 2, th.floor, th.mortar * .8f, 4, 32));
         ceilMat = Mat(Color.white, QuakerTextures.Rough(64, lvl * 31 + 3, th.ceil));
@@ -240,17 +245,18 @@ public partial class QuakerGame : MonoBehaviour
         RenderSettings.fog = true; RenderSettings.fogColor = th.fog;
         RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogDensity = 0.042f;
         QualitySettings.pixelLightCount = 6;
+        var groundMat = outdoor ? Mat(Color.white, QuakerTextures.Rough(64, 91, new Color(.30f, .50f, .22f))) : floorMat;
 
         // ground floor in 16 m chunks so every chunk is lit by the torches near it
         const int Chunk = 4;
         for (int cz = 0; cz < h; cz += Chunk)
             for (int cx = 0; cx < w; cx += Chunk)
-                Slab(new Vector3(cx * Cell, 0, cz * Cell), Mathf.Min(Chunk, w - cx) * Cell, Mathf.Min(Chunk, h - cz) * Cell, true, floorMat);
+                Slab(new Vector3(cx * Cell, 0, cz * Cell), Mathf.Min(Chunk, w - cx) * Cell, Mathf.Min(Chunk, h - cz) * Cell, true, groundMat);
 
         // ceilings (and the upper floor) are laid cell by cell so the stairwell can stay open
         var lowCeil = new List<Vector2Int>();
-        for (int z = 0; z < h; z++) for (int x = 0; x < w; x++) if (map[z][x] != '#' && map[z][x] != '=') lowCeil.Add(new Vector2Int(x, z));
-        SlabCells(lowCeil, WallH, false, ceilMat, .5f);
+        if (!outdoor) for (int z = 0; z < h; z++) for (int x = 0; x < w; x++) if (map[z][x] != '#' && map[z][x] != '=') lowCeil.Add(new Vector2Int(x, z));
+        if (!outdoor) SlabCells(lowCeil, WallH, false, ceilMat, .5f);
         if (map2 != null)
         {
             var upFloor = new List<Vector2Int>(); var upCeil = new List<Vector2Int>();
@@ -269,7 +275,7 @@ public partial class QuakerGame : MonoBehaviour
         for (int layer = 0; layer < layers; layer++)
         {
             var m = layer == 0 ? map : map2; float by = layer == 0 ? 0f : UY;
-            float wallTop = (layer == 0 && map2 != null) ? UY : WallH;          // ground-floor walls reach up to the upper floor
+            float wallTop = (layer == 0 && map2 != null) ? UY : outdoor ? WallH + RoofLift : WallH;          // ground-floor walls reach up to the upper floor
             for (int z = 0; z < h; z++)
                 for (int x = 0; x < w; x++)
                 {
@@ -295,6 +301,8 @@ public partial class QuakerGame : MonoBehaviour
                     else if (c == 'P' || c == 'S') spawns.Add(p + Vector3.up * 1.1f);
                     else if (c == 'E' && mode == GameMode.Coop) SpawnEnemy(p, false);
                     else if (c == 'B' && mode == GameMode.Coop) SpawnEnemy(p, true);
+                    else if (outdoor && (c == 'R' || c == 'U')) outFlag[c == 'U' ? 1 : 0] = p;
+                    else if (outdoor && (c == 'r' || c == 'u')) { outSpawn[c == 'u' ? 1 : 0].Add(p + Vector3.up * 1.1f); spawns.Add(p + Vector3.up * 1.1f); }
                     else if (c == 'H' || c == 'A') SpawnPickup(p, c == 'H');
                     else if (c >= '1' && c <= '9') { if (mode != GameMode.Team) SpawnWeaponPickup(p, c - '0'); }       // in Team Battle your class decides your weapons
                     else if (c >= 'a' && c <= 'f') { if (mode != GameMode.Team) SpawnArmorPickup(p, c - 'a'); }
@@ -306,7 +314,7 @@ public partial class QuakerGame : MonoBehaviour
         // torches on the walls (a standing brazier where there is no wall nearby)
         var woodMat = Solid(new Color(.2f, .12f, .07f)); var flameMat = Glow(Color.Lerp(th.light, Color.white, .3f));
         int[] ddx = { 1, -1, 0, 0 }, ddz = { 0, 0, 1, -1 };
-        for (int layer = 0; layer < layers; layer++)
+        for (int layer = 0; layer < layers && !outdoor; layer++)
         {
             var m = layer == 0 ? map : map2; float by = layer == 0 ? 0f : UY;
             for (int z = 2; z < h - 1; z += 4)
@@ -351,6 +359,7 @@ public partial class QuakerGame : MonoBehaviour
             sl2.transform.position = rl.origin + rl.dir * (rl.run + Cell * .7f) + Vector3.up * (UY + 1.6f);
             var l3 = sl2.AddComponent<Light>(); l3.type = LightType.Point; l3.range = 11; l3.intensity = 1.3f; l3.color = th.light;
         }
+        if (outdoor) BuildOutdoor(data);
         SetupTeamLevel();
         Debug.Log($"[Quaker] level {lvl + 1} '{QuakerLevels.Names[lvl]}' {w}x{h} difficulty={difficulty} enemies={enemies.Count} links={links.Count}");
     }
@@ -389,7 +398,7 @@ public partial class QuakerGame : MonoBehaviour
         var camGo = new GameObject("Camera"); camGo.tag = "MainCamera";
         camGo.AddComponent<AudioListener>();
         var cm = camGo.AddComponent<Camera>(); cm.fieldOfView = QuakerSettings.fov; cm.nearClipPlane = 0.05f; cm.farClipPlane = 200;
-        cm.clearFlags = CameraClearFlags.SolidColor; cm.backgroundColor = Color.black;
+        cm.clearFlags = CameraClearFlags.SolidColor; cm.backgroundColor = outdoor ? SkyColor : Color.black; if (outdoor) cm.farClipPlane = 330;
         foreach (var old in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None))
             if (old != cm) old.gameObject.SetActive(false);
         camGo.AddComponent<CamShake>(); cam = camGo.transform; cam.SetParent(pl.transform, false); cam.localPosition = new Vector3(0, 0.7f, 0);
@@ -652,8 +661,14 @@ public partial class QuakerGame : MonoBehaviour
         if (move.sqrMagnitude > 1) move.Normalize();
         if (cc.isGrounded) { vy = -1f; if (jump) vy = 8f; airJumps = 1; }
         else if (jump && airJumps > 0 && mode == GameMode.Team && ps.cls == 0) { vy = 8f; airJumps--; }        // the Runner's double jump
+        bool kicked = launch;
+        if (launch) { vy = launchVy; kvel = launchK; launch = false; airJumps = 1; }                        // a rocket blast under your feet (rocket jump)
         vy -= 22f * Time.deltaTime;
-        cc.Move((move * (sprint ? 11f : 8f) * classSpeed + Vector3.up * vy) * Time.deltaTime);
+        cc.Move((move * (sprint ? 11f : 8f) * classSpeed + Vector3.up * vy + kvel) * Time.deltaTime);
+        if ((cc.collisionFlags & CollisionFlags.Above) != 0 && vy > 0) vy = 0;                              // bumped your head on a roof or ceiling
+        if (kicked) { }
+        else if (cc.isGrounded) kvel = Vector3.MoveTowards(kvel, Vector3.zero, 70f * Time.deltaTime);
+        else kvel *= 1f - .2f * Time.deltaTime;
 
         ps.pos = cc.transform.position; ps.yaw = yaw; ps.pitch = pitch;
 
@@ -673,7 +688,7 @@ public partial class QuakerGame : MonoBehaviour
 
     void Teleport(Vector3 p)
     {
-        cc.enabled = false; cc.transform.position = p; cc.enabled = true; vy = 0;
+        cc.enabled = false; cc.transform.position = p; cc.enabled = true; vy = 0; kvel = Vector3.zero; launch = false;
     }
 
     // ---------------------------------------------------------------- host-side rules (also used offline)
@@ -818,7 +833,7 @@ public partial class QuakerGame : MonoBehaviour
         }
         else
         {
-            level = (level + 1) % QuakerLevels.Count;
+            level = mode == GameMode.Team && tmField ? QuakerLevels.Outdoor : (level + 1) % QuakerLevels.Count;
             foreach (var p in players.Values) { p.kills = 0; p.deaths = 0; }      // (Team Battle also starts again at 0:0, in SetupTeamLevel)
         }
         StartLevel();

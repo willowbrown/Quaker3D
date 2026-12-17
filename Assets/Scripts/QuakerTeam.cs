@@ -11,7 +11,7 @@ public class ClassDef
 public partial class QuakerGame
 {
     public const int TeamMax = 18;
-    public static int tmCaps = 3, tmMinutes = 10; public static bool tmFriendly;      // host settings, set on the Multiplayer page
+    public static int tmCaps = 3, tmMinutes = 10; public static bool tmFriendly, tmField = true;      // host settings, set on the Multiplayer page
     public static readonly string[] TeamNames = { "RED", "BLUE" };
     public static Color TeamColor(int t) => t == 0 ? new Color(.95f, .22f, .18f) : new Color(.25f, .5f, 1f);
 
@@ -73,10 +73,12 @@ public partial class QuakerGame
                 if (d > best) { best = d; A = spawns[i]; B = spawns[j]; }
             }
         flagHome[0] = A - Vector3.up * 1.1f; flagHome[1] = B - Vector3.up * 1.1f;
+        if (outdoor) { flagHome[0] = outFlag[0]; flagHome[1] = outFlag[1]; }                 // the Open Field has its flags and spawn halls marked on the map
         for (int t = 0; t < 2; t++)
         {
             teamSpawns[t].Clear();
-            foreach (var c in openCells)
+            if (outdoor) teamSpawns[t].AddRange(outSpawn[t]);
+            else foreach (var c in openCells)
             {
                 float d = new Vector2(c.x - flagHome[t].x, c.z - flagHome[t].z).magnitude;
                 if (Mathf.Abs(c.y - flagHome[t].y) < 1f && d < 9f && d > 2.2f) teamSpawns[t].Add(c + Vector3.up * 1.1f);
@@ -280,6 +282,7 @@ public partial class QuakerGame
     void TeamLocalInput(PlayerState ps, ref float speedMul, ref bool jump, ref bool fire)
     {
         if (tmTest) TeamTestTick(ps);
+        if (rjTest) RjTestTick(ps);
         if (Input.GetKeyDown(KeyCode.C) && ps != null && Cursor.lockState == CursorLockMode.Locked) { classMenu = true; Cursor.lockState = CursorLockMode.None; }
         var cl = Classes[Mathf.Clamp(ps.cls, 0, Classes.Length - 1)];
         speedMul = cl.speed;
