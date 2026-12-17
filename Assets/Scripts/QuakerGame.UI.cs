@@ -110,16 +110,31 @@ public partial class QuakerGame
                     GUILayout.Space(4);
                     if (GUILayout.Button("Host Co-op  (up to 8 players)", menuBtn, GUILayout.Height(44))) BeginGame(NetRole.Host, GameMode.Coop);
                     if (GUILayout.Button("Host PvP Deathmatch  (first to " + FragLimit + ")", menuBtn, GUILayout.Height(44))) BeginGame(NetRole.Host, GameMode.Pvp);
-                    joinSelf = GUILayout.Toggle(joinSelf, "  Also open a second window and join my own game", GUILayout.Height(26));
-                    if (GUILayout.Button("Host Dedicated Server  (no player on it, Co-op)", menuBtn, GUILayout.Height(36))) { dedicated = true; BeginGame(NetRole.Host, GameMode.Coop); }
-                    if (GUILayout.Button("Host Dedicated Server  (no player on it, PvP)", menuBtn, GUILayout.Height(36))) { dedicated = true; BeginGame(NetRole.Host, GameMode.Pvp); }
+                    if (GUILayout.Button("Host Team Battle  (up to 18 players)", menuBtn, GUILayout.Height(44))) BeginGame(NetRole.Host, GameMode.Team);
+                    {
+                        int[] capOpt = { 1, 3, 5, 10 }, timeOpt = { 0, 5, 10, 20 };
+                        int ci = System.Array.IndexOf(capOpt, tmCaps), ti = System.Array.IndexOf(timeOpt, tmMinutes);
+                        GUILayout.BeginHorizontal();
+                        GUILayout.Label("Team Battle: captures to win", GUILayout.Width(200));
+                        ci = GUILayout.Toolbar(ci < 0 ? 1 : ci, new[] { "1", "3", "5", "10" }, GUILayout.Height(26)); tmCaps = capOpt[ci];
+                        GUILayout.EndHorizontal();
+                        GUILayout.BeginHorizontal();
+                        GUILayout.Label("Time limit", GUILayout.Width(200));
+                        ti = GUILayout.Toolbar(ti < 0 ? 2 : ti, new[] { "None", "5m", "10m", "20m" }, GUILayout.Height(26)); tmMinutes = timeOpt[ti];
+                        GUILayout.EndHorizontal();
+                        tmFriendly = GUILayout.Toggle(tmFriendly, "  Team Battle friendly fire", GUILayout.Height(24));
+                    }
+                    joinSelf = GUILayout.Toggle(joinSelf, "  Also open a second window and join my game", GUILayout.Height(26));
+                    if (GUILayout.Button("Dedicated Server  (Co-op)", menuBtn, GUILayout.Height(36))) { dedicated = true; BeginGame(NetRole.Host, GameMode.Coop); }
+                    if (GUILayout.Button("Dedicated Server  (PvP)", menuBtn, GUILayout.Height(36))) { dedicated = true; BeginGame(NetRole.Host, GameMode.Pvp); }
+                    if (GUILayout.Button("Dedicated Server  (Team Battle)", menuBtn, GUILayout.Height(36))) { dedicated = true; BeginGame(NetRole.Host, GameMode.Team); }
                     GUILayout.Space(6);
                     GUILayout.Label("Games found on your network:");
                     if (lanView.Count == 0) GUILayout.Label("   Searching...  none found yet", center);
                     foreach (var lg in lanView.Take(5))
                     {
                         GUILayout.BeginHorizontal();
-                        GUILayout.Label($"{lg.name}  -  {(lg.mode == GameMode.Pvp ? "PvP" : "Co-op")}, level {lg.level + 1}, {lg.players}/{MaxPlayers}", GUILayout.Width(380));
+                        GUILayout.Label($"{lg.name}  -  {(lg.mode == GameMode.Pvp ? "PvP" : lg.mode == GameMode.Team ? "Team Battle" : "Co-op")}, level {lg.level + 1}, {lg.players}/{(lg.mode == GameMode.Team ? TeamMax : MaxPlayers)}", GUILayout.Width(380));
                         if (GUILayout.Button("Join", GUILayout.Width(100), GUILayout.Height(30))) { joinIp = lg.ep.Address + ":" + lg.ep.Port; BeginJoin(); }
                         GUILayout.EndHorizontal();
                     }
@@ -265,27 +280,30 @@ public partial class QuakerGame
             if (own) { GUI.color = Weapons.All[k].color; GUI.Label(new Rect(r.x, r.y + 20 * sc, r.width, 20 * sc), (Weapons.All[k].kind == 4 ? "∞" : ps.ammos[k].ToString()), new GUIStyle(tag) { fontSize = Mathf.RoundToInt(11 * sc) }); }
         }
         GUI.color = Color.white;
-        string top = mode == GameMode.Pvp ? $"FRAGS {ps.kills}/{FragLimit}" : $"KILLS {ps.kills}   ENEMIES LEFT {enemies.Count(e => !e.dead)}";
+        string top = mode == GameMode.Pvp ? $"FRAGS {ps.kills}/{FragLimit}" : mode == GameMode.Team ? $"KILLS {ps.kills}" : $"KILLS {ps.kills}   ENEMIES LEFT {enemies.Count(e => !e.dead)}";
+        if (mode == GameMode.Team) DrawTeamHud(ps, sc);
         GUI.Label(new Rect(20, 10, 600, 40), top, small);
         DrawAutomap(sc); DrawBossBar(sc);
         string lvl = $"LEVEL {level + 1}/{QuakerLevels.Count}  {QuakerLevels.Names[level]}" + (mode == GameMode.Coop ? $"  [{difficulty}]" : "");
         GUI.Label(new Rect(Screen.width - 760, 10, 740, 40), lvl, new GUIStyle(small) { alignment = TextAnchor.UpperRight, fontSize = 22 });
         string info = role == NetRole.Host ? hostInfo : role == NetRole.Client ? "Connected  |  " + players.Count + " players" : "Solo";
-        GUI.Label(new Rect(20, 46, 900, 30), info + "   [1-9, 0 / wheel] weapons   [M] map   [Tab] scoreboard   [Esc] menu", GUI.skin.label);
+        if (mode == GameMode.Team) GUI.Label(new Rect(20, 46, 300, 60), "Team Battle\n[C] class  [Tab] scores  [Esc] menu", GUI.skin.label);      // short, so it stays clear of the team scores
+        else GUI.Label(new Rect(20, 46, 900, 30), info + "   [1-9, 0 / wheel] weapons   [M] map   [Tab] scoreboard   [Esc] menu", GUI.skin.label);
 
         // name tags
         var c = cam ? cam.GetComponent<Camera>() : null;
         if (c != null)
             foreach (var p in players.Values)
             {
-                if (p.id == localId || !p.alive) continue;
+                if (p.id == localId || !p.alive || p.ghost) continue;
+                if (mode == GameMode.Team && p.team != ps.team) continue;                 // only your own team gets name tags
                 Vector3 sp = c.WorldToScreenPoint(p.pos + Vector3.up * 1.5f);
-                if (sp.z > 0) GUI.Label(new Rect(sp.x - 80, Screen.height - sp.y - 12, 160, 24), p.name, tag);
+                if (sp.z > 0) { if (mode == GameMode.Team) GUI.color = TeamColor(p.team); GUI.Label(new Rect(sp.x - 80, Screen.height - sp.y - 12, 160, 24), p.name, tag); GUI.color = Color.white; }
             }
 
         if (phase == Phase.Over)
         {
-            string head = mode == GameMode.Pvp ? (players.TryGetValue(winnerId, out var w) ? w.name + " WINS!" : "ROUND OVER") : (CampaignComplete ? "CAMPAIGN COMPLETE!\nAll 12 levels cleared" : $"LEVEL {level + 1} CLEARED");
+            string head = mode == GameMode.Team ? (winnerId >= 100 ? TeamNames[winnerId - 100] + " TEAM WINS!" : "DRAW") : mode == GameMode.Pvp ? (players.TryGetValue(winnerId, out var w) ? w.name + " WINS!" : "ROUND OVER") : (CampaignComplete ? "CAMPAIGN COMPLETE!\nAll 12 levels cleared" : $"LEVEL {level + 1} CLEARED");
             GUI.Label(new Rect(0, 0, Screen.width, Screen.height), head + "\nNext level in " +Mathf.CeilToInt(Mathf.Max(0, phaseEnd - Time.time)), big);
         }
         else if (!ps.alive)
@@ -296,9 +314,9 @@ public partial class QuakerGame
             GUI.color = Color.white;
         }
 
-        if (Input.GetKey(KeyCode.Tab)) DrawScoreboard();
+        if (Input.GetKey(KeyCode.Tab)) { if (mode == GameMode.Team) DrawTeamScoreboard(); else DrawScoreboard(); }
 
-        if (!bot && Cursor.lockState != CursorLockMode.Locked) DrawMenu();
+        if (!bot && Cursor.lockState != CursorLockMode.Locked) { if (classMenu) DrawClassMenu(); else DrawMenu(); }
     }
 
     // Dedicated server: a plain status window, no player of its own.
@@ -311,7 +329,7 @@ public partial class QuakerGame
         GUILayout.BeginArea(new Rect((Screen.width - w) / 2, 10, w, Screen.height - 20));
         GUILayout.Label("QUAKER 3D  DEDICATED SERVER", center);
         GUILayout.Label(hostInfo);
-        GUILayout.Label($"{(mode == GameMode.Pvp ? "PvP Deathmatch" : "Co-op")}  |  level {level + 1}/{QuakerLevels.Count}  {QuakerLevels.Names[level]}  |  {RealPlayers}/{MaxPlayers} players");
+        GUILayout.Label($"{ModeName(mode)}  |  level {level + 1}/{QuakerLevels.Count}  {QuakerLevels.Names[level]}  |  {RealPlayers}/{MaxPlayersNow} players" + (mode == GameMode.Team ? $"  |  RED {teamScore[0]} : {teamScore[1]} BLUE" : ""));
         GUILayout.Space(6);
         foreach (var p in players.Values.Where(q => !q.ghost).OrderByDescending(q => q.kills))
             GUILayout.Label($"   {p.name}   kills {p.kills}   deaths {p.deaths}   {(p.alive ? p.health + " hp" : "dead")}");

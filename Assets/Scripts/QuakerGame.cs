@@ -19,7 +19,7 @@ public static class QuakerBootstrap
     }
 }
 
-public enum GameMode : byte { Coop = 0, Pvp = 1 }
+public enum GameMode : byte { Coop = 0, Pvp = 1, Team = 2 }
 public enum NetRole { Offline, Host, Client }
 public enum Phase : byte { Playing = 0, Over = 1 }
 
@@ -32,6 +32,8 @@ public class PlayerState
     public int armor, armorTier = -1;
     public bool alive = true;
     public bool ghost;                          // dedicated server: the host's own stand-in, never alive, never sent to clients
+    public int team, cls, nextCls = 1;          // Team Battle: 0 red / 1 blue, current class, class for the next respawn
+    public bool hasFlag, cloak, cloakWant; public float cloakE = 6f, acc; public int avTeam, avCls;
     public byte spawnSeq;
     public float respawnAt, lastFire, lastSeen, ignoreInputUntil;
     public int respawnIn;                       // client-side copy for the HUD
@@ -110,7 +112,9 @@ public partial class QuakerGame : MonoBehaviour
             else if (s == "-savein" && i + 1 < a.Length) { saveTest = float.TryParse(a[i + 1], out saveTestIn); }
             else if (s == "-loadgame") loadGame = true;
             else if (s == "-quitmenu" && i + 1 < a.Length) float.TryParse(a[i + 1], out quitTestAt);
-            else if (s == "-dedicated") { dedicated = true; BeginGame(NetRole.Host, i + 1 < a.Length && a[i + 1].ToLowerInvariant() == "pvp" ? GameMode.Pvp : GameMode.Coop); }
+            else if (s == "-class" && i + 1 < a.Length) int.TryParse(a[i + 1], out botClass);
+            else if (s == "-tmtest") tmTest = true;
+            else if (s == "-dedicated") { dedicated = true; BeginGame(NetRole.Host, ModeArg(a, i)); }
             else if (s == "-dsshot" && i + 1 < a.Length) float.TryParse(a[i + 1], out dsShot);
             else if (s == "-second") secondWindow = true;                     // this copy is the second window of a host-and-join: it does not touch the saved name or IP
             else if (s == "-hostjoin") joinSelf = true;
@@ -127,7 +131,7 @@ public partial class QuakerGame : MonoBehaviour
         {
             string s = a[i].ToLowerInvariant();
             if (s == "-solo") { if (loadGame) LoadGame(); else BeginGame(NetRole.Offline, GameMode.Coop); }
-            else if (s == "-host") BeginGame(NetRole.Host, i + 1 < a.Length && a[i + 1].ToLowerInvariant() == "pvp" ? GameMode.Pvp : GameMode.Coop);
+            else if (s == "-host") BeginGame(NetRole.Host, ModeArg(a, i));
             else if (s == "-join" && i + 1 < a.Length) { joinIp = a[i + 1]; BeginJoin(); }
         }
     }
@@ -140,6 +144,7 @@ public partial class QuakerGame : MonoBehaviour
         if (r == NetRole.Host && !OpenHostSocket()) { role = NetRole.Offline; return; }
         dedicated = dedicated && r == NetRole.Host;
         players[0] = new PlayerState { id = 0, name = dedicated ? "Server" : CleanName(playerName), ghost = dedicated };
+        if (m == GameMode.Team) players[0].team = 0;
         StartWorld();
         Respawn(players[0]);
         if (dedicated) { Application.targetFrameRate = 30; QualitySettings.vSyncCount = 0; Debug.Log("[Quaker] dedicated server running on UDP " + Port); }
@@ -150,12 +155,23 @@ public partial class QuakerGame : MonoBehaviour
         if (r == NetRole.Host && joinSelf) LaunchSecondWindow();
     }
 
+    static GameMode ModeArg(string[] a, int i)
+    {
+        string m = i + 1 < a.Length ? a[i + 1].ToLowerInvariant() : "";
+        return m == "pvp" ? GameMode.Pvp : m == "team" ? GameMode.Team : GameMode.Coop;
+    }
+
     void StartWorld()
     {
         started = true;
         Cursor.lockState = bot ? CursorLockMode.None : CursorLockMode.Locked;
         LoadLevel(level);
         CreateLocalPlayer();
+        if (mode == GameMode.Team && !dedicated)
+        {
+            if (botClass >= 0) { myNextCls = botClass; if (role == NetRole.Client) ChooseClass(botClass, 255); else if (players.TryGetValue(localId, out var bp)) bp.nextCls = botClass; }
+            else if (!bot) { classMenu = true; Cursor.lockState = CursorLockMode.None; }
+        }
     }
 
     void QuitToMenuPage(MenuPage p) { nextPage = p; QuitToMenu(); }
@@ -209,7 +225,7 @@ public partial class QuakerGame : MonoBehaviour
         if (levelRoot) Destroy(levelRoot);
         levelRoot = new GameObject("Level " + (lvl + 1));
         enemies.Clear(); pickups.Clear(); spawns.Clear();
-        var data = QuakerLevels.Generate(lvl, mode == GameMode.Pvp, difficulty);
+        var data = QuakerLevels.Generate(lvl, mode != GameMode.Coop, difficulty);
         map = data.lower; map2 = data.stairs ? data.upper : null;
         int h = map.Length, w = map[0].Length;
         stairsOn = data.stairs;
@@ -280,8 +296,8 @@ public partial class QuakerGame : MonoBehaviour
                     else if (c == 'E' && mode == GameMode.Coop) SpawnEnemy(p, false);
                     else if (c == 'B' && mode == GameMode.Coop) SpawnEnemy(p, true);
                     else if (c == 'H' || c == 'A') SpawnPickup(p, c == 'H');
-                    else if (c >= '1' && c <= '9') SpawnWeaponPickup(p, c - '0');
-                    else if (c >= 'a' && c <= 'f') SpawnArmorPickup(p, c - 'a');
+                    else if (c >= '1' && c <= '9') { if (mode != GameMode.Team) SpawnWeaponPickup(p, c - '0'); }       // in Team Battle your class decides your weapons
+                    else if (c >= 'a' && c <= 'f') { if (mode != GameMode.Team) SpawnArmorPickup(p, c - 'a'); }
                 }
         }
         BuildDropPool(); BuildAutomap();
@@ -335,6 +351,7 @@ public partial class QuakerGame : MonoBehaviour
             sl2.transform.position = rl.origin + rl.dir * (rl.run + Cell * .7f) + Vector3.up * (UY + 1.6f);
             var l3 = sl2.AddComponent<Light>(); l3.type = LightType.Point; l3.range = 11; l3.intensity = 1.3f; l3.color = th.light;
         }
+        SetupTeamLevel();
         Debug.Log($"[Quaker] level {lvl + 1} '{QuakerLevels.Names[lvl]}' {w}x{h} difficulty={difficulty} enemies={enemies.Count} links={links.Count}");
     }
     Transform MakeFlame(Transform parent, Vector3 pos, Material m) => MakeFire(parent, pos, pos.y > 1f ? 1.25f : .8f);
@@ -589,6 +606,7 @@ public partial class QuakerGame : MonoBehaviour
         if (dsShot > 0 && Time.time > dsShot && !shotTaken) { shotTaken = true; ScreenCapture.CaptureScreenshot("F:/source/repos/q3d_ds.png"); }   // test hook: screenshot of the dedicated server window
         if (dsShot > 0 && Time.time > dsShot + 2f) Application.Quit();
         if (showcase) ShowcaseTick();
+        if (role == NetRole.Client) FlagVisuals();
         LocalUpdate();
         SyncAvatars();
         if (role == NetRole.Client) ClientTick(); else HostTick();
@@ -605,7 +623,8 @@ public partial class QuakerGame : MonoBehaviour
         flash = Mathf.Max(0, flash - Time.deltaTime * 6); hurt = Mathf.Max(0, hurt - Time.deltaTime * 2);
         if (Input.GetKeyDown(KeyCode.Escape) && !bot)
         {
-            if (Cursor.lockState == CursorLockMode.Locked) { Cursor.lockState = CursorLockMode.None; page = MenuPage.Main; }   // pause: show the main menu
+            if (classMenu) { classMenu = false; Cursor.lockState = CursorLockMode.Locked; }
+            else if (Cursor.lockState == CursorLockMode.Locked) { Cursor.lockState = CursorLockMode.None; page = MenuPage.Main; }   // pause: show the main menu
             else if (page == MenuPage.Main) Cursor.lockState = CursorLockMode.Locked;                                          // Esc again: resume
             else page = MenuPage.Main;                                                                                         // Esc in a sub-page: back
         }
@@ -620,6 +639,8 @@ public partial class QuakerGame : MonoBehaviour
             if (bot) { mx = 45f * Time.deltaTime / Mathf.Max(.01f, QuakerSettings.sens); my = 0; hx = 0; vz = 1; fire = true; jump = false; }
         }
         if (stairsOn && (stairBot || stairView >= 0)) StairTestTick(ps, ref hx, ref vz, ref fire, ref mx, ref my);
+        float classSpeed = 1f;
+        if (mode == GameMode.Team && !ps.ghost) TeamLocalInput(ps, ref classSpeed, ref jump, ref fire);
         mx = Mathf.Clamp(mx, -4f, 4f); my = Mathf.Clamp(my, -4f, 4f);          // ignore wild spikes in mouse movement
         yaw += mx * QuakerSettings.sens;
         pitch = Mathf.Clamp(pitch - my * QuakerSettings.sens, -85, 85);
@@ -629,9 +650,10 @@ public partial class QuakerGame : MonoBehaviour
 
         Vector3 move = cc.transform.right * hx + cc.transform.forward * vz;
         if (move.sqrMagnitude > 1) move.Normalize();
-        if (cc.isGrounded) { vy = -1f; if (jump) vy = 8f; }
+        if (cc.isGrounded) { vy = -1f; if (jump) vy = 8f; airJumps = 1; }
+        else if (jump && airJumps > 0 && mode == GameMode.Team && ps.cls == 0) { vy = 8f; airJumps--; }        // the Runner's double jump
         vy -= 22f * Time.deltaTime;
-        cc.Move((move * (sprint ? 11f : 8f) + Vector3.up * vy) * Time.deltaTime);
+        cc.Move((move * (sprint ? 11f : 8f) * classSpeed + Vector3.up * vy) * Time.deltaTime);
 
         ps.pos = cc.transform.position; ps.yaw = yaw; ps.pitch = pitch;
 
@@ -670,9 +692,9 @@ public partial class QuakerGame : MonoBehaviour
                     if (!p.alive || (p.pos - pk.transform.position).sqrMagnitude > 2.5f) continue;
                     if (pk.weapon >= 0) GiveWeapon(p, pk.weapon);
                     else if (pk.armorTier >= 0) { if (!GiveArmor(p, pk.armorTier)) continue; }
-                    else if (pk.isHealth) { if (p.health >= 100) continue; p.health = Mathf.Min(100, p.health + 35); }
+                    else if (pk.isHealth) { if (p.health >= MaxHp(p)) continue; p.health = Mathf.Min(MaxHp(p), p.health + 35); }
                     else GiveAmmoBox(p);
-                    pk.gameObject.SetActive(false); pk.respawnAt = (pk.isDrop || (pk.isHealth && mode != GameMode.Pvp)) ? float.MaxValue : t + 20; if (p.id == localId) PlayLocal(Sfx.Pickup); break;
+                    pk.gameObject.SetActive(false); pk.respawnAt = (pk.isDrop || (pk.isHealth && mode == GameMode.Coop)) ? float.MaxValue : t + 20; if (p.id == localId) PlayLocal(Sfx.Pickup); break;
                 }
             }
             else if (phase == Phase.Playing && t >= pk.respawnAt) pk.gameObject.SetActive(true);
@@ -695,6 +717,7 @@ public partial class QuakerGame : MonoBehaviour
             else if (t >= autoClearAt) { autoClearAt = 0; foreach (var e in enemies.ToArray()) e.Damage(99999, localId); }
         }
         if (phase == Phase.Over && t >= phaseEnd) NextRound();
+        if (mode == GameMode.Team) HostTeamTick();
         if (role == NetRole.Host) HostNetTick();
     }
 
@@ -730,6 +753,14 @@ public partial class QuakerGame : MonoBehaviour
     void Respawn(PlayerState p)
     {
         if (p.ghost) { p.alive = false; p.health = 0; p.pos = new Vector3(0, -300, 0); return; }
+        if (mode == GameMode.Team)
+        {
+            if (p.hasFlag) DropFlag(p);
+            p.pos = TeamSpawn(p); p.alive = true; p.spawnSeq++; ApplyClass(p);
+            p.ignoreInputUntil = Time.time + 0.5f;
+            if (p.id == localId) Teleport(p.pos);
+            return;
+        }
         p.pos = PickSpawn(p.id); p.health = 100; p.alive = true; p.spawnSeq++;
         if (mode == GameMode.Pvp) { p.armor = 0; p.armorTier = -1; }
         else if (p.armorTier >= 0) p.armor = Mathf.Max(p.armor, Armors.All[p.armorTier].points / 2);      // co-op keeps the armor you found
@@ -754,8 +785,10 @@ public partial class QuakerGame : MonoBehaviour
         if (victimId == localId) { hurt = 1; PlayLocal(Sfx.Hurt); }
         if (v.health > 0) return;
         v.health = 0; v.alive = false; v.deaths++;
-        v.respawnAt = Time.time + (mode == GameMode.Pvp ? 3f : 5f);
-        if (mode == GameMode.Pvp && attackerId >= 0 && attackerId != victimId && players.TryGetValue(attackerId, out var a))
+        v.respawnAt = Time.time + (mode == GameMode.Pvp ? 3f : mode == GameMode.Team ? 6f : 5f);
+        if (mode == GameMode.Team && v.hasFlag) DropFlag(v);
+        if (mode == GameMode.Team && attackerId >= 0 && attackerId != victimId && players.TryGetValue(attackerId, out var ta) && ta.team != v.team) ta.kills++;
+        else if (mode == GameMode.Pvp && attackerId >= 0 && attackerId != victimId && players.TryGetValue(attackerId, out var a))
         {
             a.kills++;
             if (a.kills >= FragLimit) SetOver(a.id);
@@ -786,7 +819,7 @@ public partial class QuakerGame : MonoBehaviour
         else
         {
             level = (level + 1) % QuakerLevels.Count;
-            foreach (var p in players.Values) { p.kills = 0; p.deaths = 0; }
+            foreach (var p in players.Values) { p.kills = 0; p.deaths = 0; }      // (Team Battle also starts again at 0:0, in SetupTeamLevel)
         }
         StartLevel();
     }

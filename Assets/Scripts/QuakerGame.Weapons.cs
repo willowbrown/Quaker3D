@@ -51,7 +51,7 @@ public partial class QuakerGame
     {
         if (!players.TryGetValue(id, out var p) || w < 0 || w >= Weapons.Count) return;
         var def = Weapons.All[w];
-        if (!p.alive || phase != Phase.Playing || ((p.owned >> w) & 1) == 0 || (p.ammos[w] <= 0 && def.kind != 4)) return;
+        if (!p.alive || p.cloak || phase != Phase.Playing || ((p.owned >> w) & 1) == 0 || (p.ammos[w] <= 0 && def.kind != 4)) return;
         if (Time.time - p.lastFire < def.rate * 0.85f || dir.sqrMagnitude < 0.5f) return;
         dir.Normalize(); p.lastFire = Time.time; if (def.kind != 4) p.ammos[w]--;
 
@@ -73,8 +73,8 @@ public partial class QuakerGame
             var av = h.collider.GetComponentInParent<PlayerAvatar>();
             if (av != null)
             {
-                if (av.id == p.id || mode != GameMode.Pvp) continue;
-                hit = true; to = h.point; ApplyDamage(av.id, dmg, p.id);
+                if (!CanHurt(p, av.id)) continue;
+                hit = true; to = h.point; ApplyDamage(av.id, Scale(p, dmg), p.id);
                 if (def.kind == 2) continue;          // the railgun pierces
                 break;
             }
@@ -100,7 +100,7 @@ public partial class QuakerGame
         foreach (var h in hits)
         {
             var av = h.collider.GetComponentInParent<PlayerAvatar>();
-            if (av != null) { if (av.id == p.id || mode != GameMode.Pvp) continue; hit = true; to = h.point; firstP = av.id; break; }
+            if (av != null) { if (!CanHurt(p, av.id)) continue; hit = true; to = h.point; firstP = av.id; break; }
             var e = h.collider.GetComponentInParent<Enemy>();
             if (e != null) { if (e.dead) continue; hit = true; to = h.point; firstE = e; break; }
             to = h.point; break;
@@ -150,10 +150,10 @@ public partial class QuakerGame
             if (e.dead || !Reaches(e.transform.position, out _) || !Clear(e.transform.position)) continue;
             e.Damage(Random.Range(def.dmgMin, def.dmgMax + 1), p.id); any = true;
         }
-        if (mode == GameMode.Pvp)
+        if (mode != GameMode.Coop)
             foreach (var q in new System.Collections.Generic.List<PlayerState>(players.Values))
             {
-                if (q.id == p.id || !q.alive || !Reaches(q.pos, out _) || !Clear(q.pos)) continue;
+                if (!CanHurt(p, q.id) || !q.alive || !Reaches(q.pos, out _) || !Clear(q.pos)) continue;
                 ApplyDamage(q.id, Random.Range(def.dmgMin, def.dmgMax + 1), p.id); any = true;
             }
         BroadcastShot(p.id, from, from + dir * range, any, w);
@@ -167,13 +167,17 @@ public partial class QuakerGame
             float d = Vector3.Distance(e.transform.position, pt);
             if (d < def.splashRadius) e.Damage(Mathf.Max(1, Mathf.RoundToInt(def.splashDmg * (1f - d / def.splashRadius))), shooter);
         }
-        if (mode == GameMode.Pvp)
+        if (mode != GameMode.Coop && players.TryGetValue(shooter, out var sh))
+        {
+            bool bomber = mode == GameMode.Team && sh.cls == 3;                  // the Bomber's rockets have a bigger, stronger blast
+            float rad = def.splashRadius * (bomber ? 1.5f : 1f), sd = def.splashDmg * (bomber ? 1.25f : 1f);
             foreach (var q in new System.Collections.Generic.List<PlayerState>(players.Values))
             {
-                if (q.id == shooter || !q.alive) continue;
+                if (!CanHurt(sh, q.id) || !q.alive) continue;
                 float d = Vector3.Distance(q.pos, pt);
-                if (d < def.splashRadius) ApplyDamage(q.id, Mathf.Max(1, Mathf.RoundToInt(def.splashDmg * (1f - d / def.splashRadius))), shooter);
+                if (d < rad) ApplyDamage(q.id, Mathf.Max(1, Mathf.RoundToInt(sd * (1f - d / rad))), shooter);
             }
+        }
     }
 
     // ---------------------------------------------------------------- pickups
