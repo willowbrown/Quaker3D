@@ -202,7 +202,14 @@ public partial class QuakerGame
     {
         if (!byEp.TryGetValue(ep, out var p))
         {
-            if (RealPlayers >= MaxPlayersNow) { Begin(Msg.Full); SendTo(ep); return; }
+            if (HumanPlayers >= MaxPlayersNow) { Begin(Msg.Full); SendTo(ep); return; }
+            if (RealPlayers >= MaxPlayersNow)                                    // the server is full of bots: one of them makes room for a person
+            {
+                int pref = mode == GameMode.Team ? BalancedTeam() : 0; PlayerState victim = null;
+                foreach (var q in players.Values) if (q.isBot && (victim == null || q.team == pref && victim.team != pref)) victim = q;
+                if (victim == null) { Begin(Msg.Full); SendTo(ep); return; }
+                RemovePlayer(victim);
+            }
             int id = 1; while (players.ContainsKey(id)) id++;
             p = new PlayerState { id = id, name = CleanName(name), ep = ep, lastSeen = Time.time };
             if (mode == GameMode.Team) p.team = BalancedTeam();
@@ -244,7 +251,7 @@ public partial class QuakerGame
             w.Write((short)p.health); w.Write((short)p.kills); w.Write((short)p.deaths);
             w.Write(p.alive); w.Write(p.spawnSeq);
             w.Write((byte)Mathf.Clamp(Mathf.CeilToInt(p.respawnAt - t), 0, 99));
-            w.Write((byte)((p.team & 1) | (Mathf.Clamp(p.cls, 0, 15) << 1) | (p.hasFlag ? 32 : 0) | (p.cloak ? 64 : 0)));
+            w.Write((byte)((p.team & 1) | (Mathf.Clamp(p.cls, 0, 15) << 1) | (p.hasFlag ? 32 : 0) | (p.cloak ? 64 : 0) | (p.isBot ? 128 : 0)));
             w.Write(p.owned); for (int i = 0; i < Weapons.Count; i++) if (((p.owned >> i) & 1) != 0) w.Write((short)p.ammos[i]);      // only the weapons they own (keeps 18-player snapshots small)
             w.Write((short)p.armor); w.Write((sbyte)p.armorTier);
         }
@@ -312,7 +319,7 @@ public partial class QuakerGame
             else { p.pos = pos; p.yaw = yw; p.pitch = pt; }
             p.name = name; p.health = hp; p.owned = owned; p.ammos = ammos; p.armor = armor; p.armorTier = armorTier; p.kills = kills; p.deaths = deaths;
             p.alive = alive; p.spawnSeq = seq; p.respawnIn = rin;
-            p.team = tc & 1; p.cls = (tc >> 1) & 15; p.hasFlag = (tc & 32) != 0; p.cloak = (tc & 64) != 0;
+            p.team = tc & 1; p.cls = (tc >> 1) & 15; p.hasFlag = (tc & 32) != 0; p.cloak = (tc & 64) != 0; p.isBot = (tc & 128) != 0;
             if (respawned && mode == GameMode.Team) { var cd = Classes[Mathf.Clamp(p.cls, 0, Classes.Length - 1)]; lastOwned = owned; SelectWeapon(cd.guns[cd.guns.Length - 1]); airJumps = 1; }
         }
         List<PlayerState> gone = null;

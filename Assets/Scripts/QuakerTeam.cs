@@ -46,7 +46,9 @@ public partial class QuakerGame
     bool IsPvpLike => mode != GameMode.Coop;
     public int MaxHp(PlayerState p) => mode == GameMode.Team ? Classes[Mathf.Clamp(p.cls, 0, Classes.Length - 1)].hp : 100;
     ClassDef ClassOf(int id) => players.TryGetValue(id, out var p) && mode == GameMode.Team ? Classes[Mathf.Clamp(p.cls, 0, Classes.Length - 1)] : null;
-    int CountTeam(int t) { int n = 0; foreach (var p in players.Values) if (!p.ghost && p.team == t) n++; return n; }
+    int CountTeam(int t) { int n = 0; foreach (var p in players.Values) if (!p.ghost && !p.isBot && p.team == t) n++; return n; }      // people only: bots do not count for team balance
+    int CountTeamAll(int t) { int n = 0; foreach (var p in players.Values) if (!p.ghost && p.team == t) n++; return n; }
+    int HumanPlayers { get { int n = 0; foreach (var p in players.Values) if (!p.ghost && !p.isBot) n++; return n; } }
     int BalancedTeam() => CountTeam(1) < CountTeam(0) ? 1 : 0;
 
     // who can this shooter hurt?
@@ -311,7 +313,8 @@ public partial class QuakerGame
                 int i = row * 3 + col; var c = Classes[i];
                 string guns = string.Join(", ", c.guns.Where(g => g != 0).Select(g => Weapons.All[g].name));
                 GUI.color = i == myNextCls ? new Color(1f, .9f, .4f) : Color.white;
-                if (GUILayout.Button($"<b><size=20>{c.name}</size></b>\n{c.hp} health, speed {c.speed:0.00}x\n{guns}\n{c.blurb}", cell, GUILayout.Height(120)))
+                bool botHeld = false; foreach (var q in players.Values) if (q.isBot && q.team == ps.team && q.cls == i) botHeld = true;
+                if (GUILayout.Button($"<b><size=20>{c.name}</size></b>{(botHeld ? "   <color=#e8a030>(bot - take over)</color>" : "")}\n{c.hp} health, speed {c.speed:0.00}x\n{guns}\n{c.blurb}", cell, GUILayout.Height(120)))
                 { ChooseClass(i, 255); classMenu = false; Cursor.lockState = CursorLockMode.Locked; }
                 GUI.color = Color.white;
             }
@@ -353,7 +356,7 @@ public partial class QuakerGame
 
     void DrawTeamScoreboard()
     {
-        float w = 760, h = 90 + Mathf.Max(CountTeam(0), CountTeam(1)) * 26;
+        float w = 760, h = 90 + Mathf.Max(CountTeamAll(0), CountTeamAll(1)) * 26;
         GUILayout.BeginArea(new Rect((Screen.width - w) / 2, 110, w, h), GUI.skin.box);
         GUILayout.Label($"RED {teamScore[0]}  :  {teamScore[1]} BLUE", center);
         GUILayout.BeginHorizontal();

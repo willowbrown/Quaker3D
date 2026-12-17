@@ -124,6 +124,7 @@ public partial class QuakerGame
                         GUILayout.EndHorizontal();
                         tmFriendly = GUILayout.Toggle(tmFriendly, "  Team Battle friendly fire", GUILayout.Height(24));
                         tmField = GUILayout.Toggle(tmField, "  Team Battle map: outdoor Open Field", GUILayout.Height(24));
+                        tmBots = GUILayout.Toggle(tmBots, "  Team Battle: bots fill empty classes", GUILayout.Height(24));
                     }
                     joinSelf = GUILayout.Toggle(joinSelf, "  Also open a second window and join my game", GUILayout.Height(26));
                     if (GUILayout.Button("Dedicated Server  (Co-op)", menuBtn, GUILayout.Height(36))) { dedicated = true; BeginGame(NetRole.Host, GameMode.Coop); }
@@ -330,11 +331,11 @@ public partial class QuakerGame
         GUILayout.BeginArea(new Rect((Screen.width - w) / 2, 10, w, Screen.height - 20));
         GUILayout.Label("QUAKER 3D  DEDICATED SERVER", center);
         GUILayout.Label(hostInfo);
-        GUILayout.Label($"{ModeName(mode)}  |  level {level + 1}/{QuakerLevels.Count}  {QuakerLevels.Names[level]}  |  {RealPlayers}/{MaxPlayersNow} players" + (mode == GameMode.Team ? $"  |  RED {teamScore[0]} : {teamScore[1]} BLUE" : ""));
+        GUILayout.Label($"{ModeName(mode)}  |  level {level + 1}/{QuakerLevels.Count}  {QuakerLevels.Names[level]}  |  {HumanPlayers}/{MaxPlayersNow} players" + (RealPlayers > HumanPlayers ? $" (+{RealPlayers - HumanPlayers} bots)" : "") + (mode == GameMode.Team ? $"  |  RED {teamScore[0]} : {teamScore[1]} BLUE" : ""));
         GUILayout.Space(6);
         foreach (var p in players.Values.Where(q => !q.ghost).OrderByDescending(q => q.kills))
             GUILayout.Label($"   {p.name}   kills {p.kills}   deaths {p.deaths}   {(p.alive ? p.health + " hp" : "dead")}");
-        if (RealPlayers == 0) GUILayout.Label("   Waiting for players to join...");
+        if (HumanPlayers == 0) GUILayout.Label("   Waiting for players to join...");
         GUILayout.Space(10);
         if (GUILayout.Button("Stop Server", menuBtn, GUILayout.Height(40))) Application.Quit();
         GUILayout.EndArea();

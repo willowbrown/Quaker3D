@@ -131,6 +131,7 @@ public partial class QuakerGame
         SlabCells(roofGrey, WallH + RoofLift, true, Mat(Color.white, QuakerTextures.Rough(64, 7, new Color(.27f, .26f, .25f))), .45f);
 
         // low crates: cover you can also jump onto
+        crateList = data.crates;
         var crateMat = Mat(Color.white, QuakerTextures.Wood(7, new Color(.58f, .40f, .22f)));
         foreach (var pr in data.crates)
         {

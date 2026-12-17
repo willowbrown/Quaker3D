@@ -32,6 +32,7 @@ public class PlayerState
     public int armor, armorTier = -1;
     public bool alive = true;
     public bool ghost;                          // dedicated server: the host's own stand-in, never alive, never sent to clients
+    public bool isBot; public BotBrain brain;     // Team Battle: a computer player the host runs
     public int team, cls, nextCls = 1;          // Team Battle: 0 red / 1 blue, current class, class for the next respawn
     public bool hasFlag, cloak, cloakWant; public float cloakE = 6f, acc; public int avTeam, avCls;
     public byte spawnSeq;
@@ -115,6 +116,8 @@ public partial class QuakerGame : MonoBehaviour
             else if (s == "-class" && i + 1 < a.Length) int.TryParse(a[i + 1], out botClass);
             else if (s == "-tmtest") tmTest = true;
             else if (s == "-rjtest") rjTest = true;
+            else if (s == "-nobots") noBots = true;
+            else if (s == "-botdebug") botDebug = true;
             else if (s == "-dedicated") { dedicated = true; BeginGame(NetRole.Host, ModeArg(a, i)); }
             else if (s == "-dsshot" && i + 1 < a.Length) float.TryParse(a[i + 1], out dsShot);
             else if (s == "-second") secondWindow = true;                     // this copy is the second window of a host-and-join: it does not touch the saved name or IP
@@ -232,7 +235,7 @@ public partial class QuakerGame : MonoBehaviour
         map = data.lower; map2 = data.stairs ? data.upper : null;
         int h = map.Length, w = map[0].Length;
         stairsOn = data.stairs; outdoor = data.outdoor;
-        outFlag[0] = outFlag[1] = Vector3.zero; outSpawn[0].Clear(); outSpawn[1].Clear();
+        outFlag[0] = outFlag[1] = Vector3.zero; outSpawn[0].Clear(); outSpawn[1].Clear(); crateList = null; botFields.Clear();
         if (cam) { var cmr = cam.GetComponent<Camera>(); if (cmr) { cmr.backgroundColor = Color.black; cmr.farClipPlane = 200; } }
         links.Clear();
         if (stairsOn) foreach (var L in data.links) links.Add(new RLink(L));
@@ -732,7 +735,7 @@ public partial class QuakerGame : MonoBehaviour
             else if (t >= autoClearAt) { autoClearAt = 0; foreach (var e in enemies.ToArray()) e.Damage(99999, localId); }
         }
         if (phase == Phase.Over && t >= phaseEnd) NextRound();
-        if (mode == GameMode.Team) HostTeamTick();
+        if (mode == GameMode.Team) { HostTeamTick(); BotTick(); }
         if (role == NetRole.Host) HostNetTick();
     }
 
@@ -790,6 +793,7 @@ public partial class QuakerGame : MonoBehaviour
     {
         if (role == NetRole.Client || phase != Phase.Playing) return;
         if (!players.TryGetValue(victimId, out var v) || !v.alive) return;
+        if (attackerId >= 0 && players.TryGetValue(attackerId, out var att) && att.isBot) dmg = Mathf.Max(1, Mathf.RoundToInt(dmg * .6f));      // bots hit a little softer than people
         if (v.armor > 0 && v.armorTier >= 0)
         {
             int soak = Mathf.Min(v.armor, Mathf.CeilToInt(dmg * Armors.All[v.armorTier].absorb));
