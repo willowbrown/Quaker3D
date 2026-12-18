@@ -68,6 +68,7 @@ public partial class QuakerGame
 
     void CloseNet()
     {
+        CloseLanServe();
         if (udp == null) return;
         try
         {

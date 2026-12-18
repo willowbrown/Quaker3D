@@ -132,7 +132,7 @@ public partial class QuakerGame
                     if (GUILayout.Button("Dedicated Server  (Team Battle)", menuBtn, GUILayout.Height(36))) { dedicated = true; BeginGame(NetRole.Host, GameMode.Team); }
                     GUILayout.Space(6);
                     GUILayout.Label("Games found on your network:");
-                    if (lanView.Count == 0) GUILayout.Label("   Searching...  none found yet", center);
+                    if (lanView.Count == 0) GUILayout.Label("   Searching...  none found yet\n   Not listed? Type the server's IP below (over Tailscale: 100.x.x.x) and click Join.", center);
                     foreach (var lg in lanView.Take(5))
                     {
                         GUILayout.BeginHorizontal();

@@ -32,11 +32,14 @@ public partial class QuakerGame
             nextAnnounce = Time.unscaledTime + 1.2f;
             try { Announce(); } catch (Exception e) { if (!lanWarned) { lanWarned = true; Debug.LogWarning("[Quaker] LAN announce failed: " + e); } }
         }
+        // host: answer direct queries (how games are found over Tailscale, where broadcasts do not reach)
+        if (started && role == NetRole.Host && udp != null) { try { ServeQueries(); } catch (Exception e) { Debug.LogWarning("[Quaker] LAN query error: " + e.Message); } }
         // menu: listen only while the Multiplayer page is open
         bool want = !started && page == MenuPage.Multi && !connecting;
         if (want && lanListen == null) OpenLanListener();
         else if (!want && lanListen != null) CloseLanListener();
         if (lanListen == null) return;
+        QueryTailscale();
         try
         {
             while (lanListen.Available > 0)
@@ -79,13 +82,85 @@ public partial class QuakerGame
         return b.Length == 4 && (b[0] == 10 || (b[0] == 192 && b[1] == 168) || (b[0] == 172 && b[1] >= 16 && b[1] <= 31));
     }
 
-    void Announce()
+    void BuildAnnounce()
     {
         if (lanSend == null) { lanSend = new UdpClient(); lanSend.EnableBroadcast = true; lanMs = new MemoryStream(256); lanBw = new BinaryWriter(lanMs); }
-        if (lanTargets == null) lanTargets = BroadcastAddresses();
         lanMs.SetLength(0); lanMs.Position = 0;
         lanBw.Write(Magic); lanBw.Write(LanAnnounce);
-        lanBw.Write((byte)1); lanBw.Write(CleanName(playerName)); lanBw.Write((byte)mode); lanBw.Write((byte)level); lanBw.Write((byte)HumanPlayers); lanBw.Write((byte)difficulty); lanBw.Write((ushort)Port);
+        lanBw.Write((byte)1); lanBw.Write(dedicated ? "Server" : CleanName(playerName)); lanBw.Write((byte)mode); lanBw.Write((byte)level); lanBw.Write((byte)HumanPlayers); lanBw.Write((byte)difficulty); lanBw.Write((ushort)Port);
+    }
+
+    // ---- Tailscale: broadcasts do not cross it, so the menu asks each Tailscale peer directly and a hosting game answers.
+    const byte LanQuery = 21;
+    UdpClient lanServe; float nextServeTry;
+    volatile List<IPAddress> tsPeers = new(); float tsRefreshAt, tsQueryAt; volatile bool tsBusy;
+
+    void ServeQueries()
+    {
+        if (lanServe == null)
+        {
+            if (Time.unscaledTime < nextServeTry) return;
+            nextServeTry = Time.unscaledTime + 5f;
+            try
+            {
+                lanServe = new UdpClient(AddressFamily.InterNetwork);
+                lanServe.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+                lanServe.Client.Bind(new IPEndPoint(IPAddress.Any, LanPort));
+            }
+            catch (Exception e) { Debug.LogWarning("[Quaker] LAN query socket failed: " + e.Message); try { lanServe?.Close(); } catch { } lanServe = null; return; }
+        }
+        while (lanServe.Available > 0)
+        {
+            IPEndPoint from = null; byte[] data = lanServe.Receive(ref from);
+            if (data.Length < 2 || data[0] != Magic || data[1] != LanQuery) continue;
+            BuildAnnounce();
+            lanSend.Send(lanMs.GetBuffer(), (int)lanMs.Length, from);
+        }
+    }
+
+    void CloseLanServe() { try { lanServe?.Close(); } catch (Exception) { } lanServe = null; }
+
+    void QueryTailscale()
+    {
+        if (lanListen == null) return;
+        if (Time.unscaledTime >= tsRefreshAt && !tsBusy)
+        {
+            tsRefreshAt = Time.unscaledTime + 20f; tsBusy = true;
+            System.Threading.Tasks.Task.Run(() => { try { tsPeers = ReadTailscalePeers(); } catch (Exception) { } finally { tsBusy = false; } });
+        }
+        if (Time.unscaledTime < tsQueryAt) return;
+        tsQueryAt = Time.unscaledTime + 1.5f;
+        var q = new byte[] { Magic, LanQuery };
+        foreach (var ip in tsPeers)
+            try { lanListen.Client.SendTo(q, new IPEndPoint(ip, LanPort)); } catch (Exception) { }
+    }
+
+    // peers' Tailscale addresses from "tailscale status --json" (empty if Tailscale is not installed or not running)
+    static List<IPAddress> ReadTailscalePeers()
+    {
+        var l = new List<IPAddress>();
+        string[] exes = { "tailscale", @"C:\Program Files\Tailscale\tailscale.exe", "/Applications/Tailscale.app/Contents/MacOS/Tailscale", "/usr/local/bin/tailscale" };
+        foreach (var exe in exes)
+        {
+            try
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo(exe, "status --json") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
+                using var p = System.Diagnostics.Process.Start(psi);
+                string json = p.StandardOutput.ReadToEnd();
+                if (!p.WaitForExit(4000)) { try { p.Kill(); } catch { } continue; }
+                foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(json, "\"(100\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3})\""))
+                    if (IPAddress.TryParse(m.Groups[1].Value, out var ip) && !l.Contains(ip) && l.Count < 64) l.Add(ip);
+                if (l.Count > 0 || json.Contains("\"Peer\"")) return l;
+            }
+            catch (Exception) { }
+        }
+        return l;
+    }
+
+    void Announce()
+    {
+        BuildAnnounce();
+        if (lanTargets == null) lanTargets = BroadcastAddresses();
         foreach (var a in lanTargets)
         {
             try { lanSend.Send(lanMs.GetBuffer(), (int)lanMs.Length, new IPEndPoint(a, LanPort)); if (!lanLogged) Debug.Log("[Quaker] LAN announce sent to " + a); }
