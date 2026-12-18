@@ -181,7 +181,7 @@ public partial class QuakerGame
             foreach (var pk in pickups) if (pk.isHealth && pk.gameObject.activeSelf) { float d = (pk.transform.position - p.pos).sqrMagnitude; if (d < bd) { bd = d; hp = pk.transform.position; found = true; } }
             if (found) return hp;
         }
-        if (flagState[own] == 1 && players.TryGetValue(flagCarrier[own], out var thief)) return thief.pos;                    // go and get our flag back
+        if (flagState[own] == 1 && players.TryGetValue(flagCarrier[own], out var thief) && thief.pos.y - 1.1f <= BotSightCeiling) return thief.pos;                    // go and get our flag back
         bool attacker = IsAttacker(p.cls);
         if (flagState[own] == 2 && (!attacker || (flagPos[own] - p.pos).sqrMagnitude < 900f)) return flagPos[own];
         if (IsSupport(p.cls))                                                                                                // stay with the teammate who is furthest forward
@@ -229,8 +229,10 @@ public partial class QuakerGame
     }
 
     // ---------------------------------------------------------------- sight
+    const float BotSightCeiling = 1.83f;
     bool BotSees(Vector3 eye, PlayerState q)
     {
+        if (q.pos.y - 1.1f > BotSightCeiling) return false;      // nobody standing higher than 6 feet above the ground can be seen: a roof is safe from bots
         Vector3 to = q.pos + Vector3.up * .15f, d = to - eye; float len = d.magnitude; if (len < .6f) return true;
         int n = Physics.RaycastNonAlloc(eye, d / len, botHits, len, ~0, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < n; i++)
