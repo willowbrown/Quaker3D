@@ -366,9 +366,19 @@ public partial class QuakerGame
         {
             var s = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             DestroyImmediate(s.GetComponent<Collider>());
-            s.transform.position = to; s.transform.localScale = Vector3.one * def.splashRadius * 1.6f;
+                    float bs = mode == GameMode.Team && players.TryGetValue(shooter, out var bp) && bp.cls == 3 ? 1.5f : 1f;      // the Bomber's blast is bigger
+            s.transform.position = to; s.transform.localScale = Vector3.one * def.splashRadius * 1.2f * bs;
             s.GetComponent<Renderer>().sharedMaterial = Glow(new Color(1f, .55f, .15f));
             var fx = s.AddComponent<FxFade>(); fx.life = .35f; fx.explode = true;
+            // the real blast zones: a red ball where it kills outright, and a flat orange shockwave out to where it still hurts
+            var kz = GameObject.CreatePrimitive(PrimitiveType.Sphere); DestroyImmediate(kz.GetComponent<Collider>());
+            kz.transform.position = to; kz.transform.localScale = Vector3.one * KillRadius * 2f * bs;
+            kz.GetComponent<Renderer>().sharedMaterial = Glow(new Color(1f, .15f, .05f));
+            var kf = kz.AddComponent<FxFade>(); kf.life = .3f; kf.explode = true;
+            var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder); DestroyImmediate(ring.GetComponent<Collider>());
+            ring.transform.position = to; ring.transform.localScale = new Vector3(def.splashRadius * 2f * bs, .04f, def.splashRadius * 2f * bs);
+            ring.GetComponent<Renderer>().sharedMaterial = Glow(new Color(1f, .6f, .2f));
+            var rf = ring.AddComponent<FxFade>(); rf.life = .45f; rf.explode = true;
             var l = new GameObject("Boom").AddComponent<Light>(); l.transform.position = to; l.color = new Color(1f, .6f, .2f); l.range = 14; l.intensity = 4;
             Destroy(l.gameObject, .2f);
         }
