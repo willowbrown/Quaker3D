@@ -43,7 +43,7 @@ public partial class QuakerGame
         if (page != MenuPage.Single) menuSaveRead = false;
         else if (!menuSaveRead) { menuSave = ReadSave(); menuSaveRead = true; }
         bool canSavePage = inGame && role == NetRole.Offline;
-        float w = 520, h = page == MenuPage.Multi ? 640 + Mathf.Max(0, Mathf.Min(lanView.Count, 5) - 1) * 36 : page == MenuPage.Options ? 470 : page == MenuPage.Single && menuSave != null ? 480 : inGame ? (canSavePage ? 510 : 440) : 380;
+        float w = 520, h = page == MenuPage.Multi ? 780 + Mathf.Max(0, Mathf.Min(lanView.Count, 5) - 1) * 36 : page == MenuPage.Options ? 470 : page == MenuPage.Single && menuSave != null ? 480 : inGame ? (canSavePage ? 510 : 440) : 380;
         h = Mathf.Min(h, Screen.height - 20);                                   // small windows: the Multiplayer page scrolls
         GUILayout.BeginArea(new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h), GUI.skin.box);
         GUILayout.Label("QUAKER 3D", big);
