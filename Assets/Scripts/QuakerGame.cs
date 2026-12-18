@@ -699,7 +699,7 @@ public partial class QuakerGame : MonoBehaviour
     {
         float t = Time.time;
         foreach (var p in players.Values)
-            if (!p.alive && phase == Phase.Playing && t >= p.respawnAt) Respawn(p);
+            if (!p.alive && phase == Phase.Playing && t >= p.respawnAt) Respawn(p, true);
 
         foreach (var pk in pickups)
         {
@@ -768,13 +768,14 @@ public partial class QuakerGame : MonoBehaviour
         return best;
     }
 
-    void Respawn(PlayerState p)
+    void Respawn(PlayerState p, bool afterDeath = false)
     {
         if (p.ghost) { p.alive = false; p.health = 0; p.pos = new Vector3(0, -300, 0); return; }
         if (mode == GameMode.Team)
         {
             if (p.hasFlag) DropFlag(p);
-            p.pos = TeamSpawn(p); p.alive = true; p.spawnSeq++; ApplyClass(p);
+            // a defeated player comes back at a random open spot on the map (far from the living), not at the home base; joining, a new round and a class change in base still use the base
+            p.pos = afterDeath && openCells.Count > 0 ? PickSpawn(p.id) : TeamSpawn(p); p.alive = true; p.spawnSeq++; ApplyClass(p);
             p.ignoreInputUntil = Time.time + 0.5f;
             if (p.id == localId) Teleport(p.pos);
             return;

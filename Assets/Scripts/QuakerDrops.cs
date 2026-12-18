@@ -21,13 +21,19 @@ public partial class QuakerGame
             var pk = pickups[pickups.Count - 1];
             pk.isDrop = true; pk.respawnAt = float.MaxValue; pk.gameObject.SetActive(false); drops.Add(pk);
         }
+        for (int t = 0; t < Armors.Count; t++)                                      // one armor of each kind, in order from the weakest up
+        {
+            SpawnArmorPickup(Vector3.zero, t);
+            var pk = pickups[pickups.Count - 1];
+            pk.isDrop = true; pk.respawnAt = float.MaxValue; pk.gameObject.SetActive(false); drops.Add(pk);
+        }
         nextDrop = Time.time + 6f;
     }
 
     void PlaceDrop(Pickup pk, int cell)
     {
         pk.cell = cell; pk.spawnedAt = Time.time;
-        pk.transform.position = openCells[cell] + Vector3.up * (pk.isHealth ? .75f : .8f);
+        pk.transform.position = openCells[cell] + Vector3.up * (pk.armorTier >= 0 ? 1.1f : pk.isHealth ? .75f : .8f);
         pk.Rebase();
     }
 
@@ -41,9 +47,17 @@ public partial class QuakerGame
         float dm = difficulty == Difficulty.Easy ? .8f : difficulty == Difficulty.Hard ? 1.3f : 1f;
         nextDrop = t + Random.Range(6f, 12f) * dm;
         bool low = false; foreach (var p in players.Values) if (p.alive && p.health < 60) low = true;
-        bool wantHealth = Random.value < (low ? .65f : .4f);
+        // what turns up: health (more often when someone is hurt), armor (about one in six), or an ammo box
+        float roll = Random.value, healthShare = low ? .55f : .35f;
+        int kind = roll < healthShare ? 0 : roll < healthShare + .17f ? 2 : 1;      // 0 health, 1 ammo, 2 armor
         Pickup pick = null;
-        foreach (var d in drops) if (!d.gameObject.activeSelf && d.isHealth == wantHealth) { pick = d; break; }
+        if (kind == 2)
+        {
+            var armors = new List<Pickup>();                                         // free armors, weakest first: the stronger the rarer
+            foreach (var d in drops) if (!d.gameObject.activeSelf && d.armorTier >= 0) armors.Add(d);
+            if (armors.Count > 0) pick = armors[Mathf.Min(Random.Range(0, armors.Count), Random.Range(0, armors.Count))];
+        }
+        else foreach (var d in drops) if (!d.gameObject.activeSelf && d.armorTier < 0 && d.isHealth == (kind == 0)) { pick = d; break; }
         if (pick == null) foreach (var d in drops) if (!d.gameObject.activeSelf) { pick = d; break; }
         if (pick == null) return;
         for (int tries = 0; tries < 25; tries++)
