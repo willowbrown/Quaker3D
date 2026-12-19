@@ -8,7 +8,7 @@ public partial class QuakerGame
 
     Vector3 AimDir(PlayerState ps, Vector3 fwd)
     {
-        float k = QuakerSettings.aim; if (k <= .01f || cam == null) return fwd;
+        float k = QuakerSettings.aim; if (k <= .01f || cam == null || bot || ps.isBot) return fwd;      // people only: bots never get auto aim
         Vector3 eye = cam.position; float cone = 3f + 12f * k, best = cone; Vector3 bestDir = fwd;
         void Try(Vector3 at, Transform owner)
         {
