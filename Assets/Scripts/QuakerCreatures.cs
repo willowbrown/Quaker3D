@@ -164,7 +164,7 @@ public static class CreatureBuilder
 
     const PrimitiveType S = PrimitiveType.Sphere, Cap = PrimitiveType.Capsule, Cube = PrimitiveType.Cube;
 
-    public static CreatureRig Build(QuakerGame game, CreatureType type, Transform root, Color skin, float scale)
+    public static CreatureRig Build(QuakerGame game, CreatureType type, Transform root, Color skin, float scale, int cls = -1, Color team = default)
     {
         var rig = root.gameObject.AddComponent<CreatureRig>();
         rig.game = game; rig.type = type; rig.gibColor = skin;
@@ -174,7 +174,7 @@ public static class CreatureBuilder
 
         if (type == CreatureType.Hound) Hound(game, rig, model, skin);
         else if (type == CreatureType.Floater) Floater(game, rig, model, skin);
-        else Humanoid(game, rig, model, type, skin);
+        else Humanoid(game, rig, model, type, skin, cls, team);
 
         rig.attackRange = type == CreatureType.Boss ? 4.6f : type == CreatureType.Hound ? 3.2f : 3.4f;
         rig.renders = root.GetComponentsInChildren<Renderer>();
@@ -183,8 +183,79 @@ public static class CreatureBuilder
         return rig;
     }
 
-    static void Humanoid(QuakerGame g, CreatureRig r, Transform m, CreatureType type, Color skin)
+    // One body colour per Team Battle class (the team shows on the helmet, shoulder pads and a band round the head).
+    public static readonly Color[] ClassColors =
     {
+        new Color(.55f, .85f, .2f),   // 0 Runner: lime
+        new Color(.72f, .62f, .38f),  // 1 Trooper: khaki
+        new Color(.95f, .5f, .1f),    // 2 Burner: orange
+        new Color(.58f, .32f, .72f),  // 3 Bomber: purple
+        new Color(.34f, .36f, .42f),  // 4 Tank: steel grey
+        new Color(.95f, .8f, .15f),   // 5 Builder: yellow
+        new Color(.96f, .96f, .96f),  // 6 Healer: white
+        new Color(.18f, .5f, .26f),   // 7 Marksman: forest green
+        new Color(.2f, .2f, .27f),    // 8 Infiltrator: near black
+    };
+
+    // The extras that make each class look like its job.
+    static void Uniform(QuakerGame g, Transform m, int cls, Color team, Color c)
+    {
+        var mTeam = g.Solid(team); var mC = g.Solid(c); var mDk = g.Solid(c * .55f); var mWhite = g.Solid(Color.white);
+        var mBlack = g.Solid(new Color(.09f, .09f, .11f)); var mMetal = g.Solid(new Color(.2f, .2f, .23f)); var mRed = g.Solid(new Color(.9f, .1f, .1f));
+        Prim(PrimitiveType.Cylinder, m, new Vector3(0, 1.0f, .02f), new Vector3(.63f, .035f, .63f), mTeam);          // team band round the head
+        switch (cls)
+        {
+            case 0:     // Runner: racing stripe and a light kit
+                Prim(Cube, m, new Vector3(0, .28f, .3f), new Vector3(.1f, .78f, .03f), mWhite);
+                Prim(Cube, m, new Vector3(0, -.02f, .0f), new Vector3(.62f, .07f, .42f), mWhite);
+                break;
+            case 1:     // Trooper: helmet cover and ammo pouches
+                Prim(S, m, new Vector3(0, 1.08f, 0), new Vector3(.62f, .3f, .62f), mDk);
+                Prim(Cube, m, new Vector3(-.28f, -.04f, .27f), new Vector3(.2f, .16f, .1f), mDk); Prim(Cube, m, new Vector3(.28f, -.04f, .27f), new Vector3(.2f, .16f, .1f), mDk);
+                break;
+            case 2:     // Burner: gas mask and fuel tanks
+                Prim(Cube, m, new Vector3(0, .9f, .28f), new Vector3(.26f, .2f, .12f), mBlack);
+                foreach (float sx in new[] { -.2f, .2f }) { Prim(PrimitiveType.Cylinder, m, new Vector3(sx, .35f, -.4f), new Vector3(.22f, .4f, .22f), mMetal); Prim(S, m, new Vector3(sx, .78f, -.4f), Vector3.one * .2f, mC); }
+                break;
+            case 3:     // Bomber: rocket on the back and a bandolier
+                Prim(PrimitiveType.Cylinder, m, new Vector3(0, .42f, -.38f), new Vector3(.2f, .55f, .2f), mMetal);
+                ConeP(m, new Vector3(0, 1.02f, -.38f), Vector3.zero, .1f, .26f, mRed);
+                Prim(Cube, m, new Vector3(0, .3f, .3f), new Vector3(.1f, 1.0f, .05f), mDk, new Vector3(0, 0, 35f));
+                break;
+            case 4:     // Tank: heavy plates
+                Prim(Cube, m, new Vector3(-.68f, .74f, 0), new Vector3(.34f, .22f, .56f), mMetal); Prim(Cube, m, new Vector3(.68f, .74f, 0), new Vector3(.34f, .22f, .56f), mMetal);
+                Prim(Cube, m, new Vector3(0, .26f, .3f), new Vector3(.8f, .64f, .1f), mMetal);
+                Prim(Cube, m, new Vector3(0, -.12f, .27f), new Vector3(.66f, .2f, .1f), mMetal);
+                break;
+            case 5:     // Builder: yellow hard hat, tool belt, backpack
+                Prim(S, m, new Vector3(0, 1.1f, 0), new Vector3(.64f, .34f, .66f), mC);
+                Prim(PrimitiveType.Cylinder, m, new Vector3(0, 1.04f, .04f), new Vector3(.76f, .025f, .76f), mC);
+                Prim(Cube, m, new Vector3(.4f, -.14f, 0), new Vector3(.1f, .4f, .1f), mMetal);
+                Prim(Cube, m, new Vector3(0, .3f, -.34f), new Vector3(.5f, .55f, .22f), mDk);
+                break;
+            case 6:     // Healer: white cap, red cross front and back, medic pack
+                Prim(S, m, new Vector3(0, 1.1f, 0), new Vector3(.62f, .28f, .62f), mWhite);
+                Prim(Cube, m, new Vector3(0, .34f, .31f), new Vector3(.36f, .1f, .04f), mRed); Prim(Cube, m, new Vector3(0, .34f, .31f), new Vector3(.1f, .36f, .04f), mRed);
+                Prim(Cube, m, new Vector3(0, .3f, -.34f), new Vector3(.55f, .6f, .24f), mWhite);
+                Prim(Cube, m, new Vector3(0, .32f, -.465f), new Vector3(.3f, .08f, .03f), mRed); Prim(Cube, m, new Vector3(0, .32f, -.465f), new Vector3(.08f, .3f, .03f), mRed);
+                break;
+            case 7:     // Marksman: wide-brimmed hat and a leafy ghillie cape
+                Prim(PrimitiveType.Cylinder, m, new Vector3(0, 1.14f, 0), new Vector3(.9f, .02f, .9f), mDk);
+                Prim(S, m, new Vector3(0, 1.22f, 0), new Vector3(.5f, .3f, .5f), mDk);
+                for (int i = 0; i < 7; i++) Prim(Cube, m, new Vector3(-.5f + i * .17f, .62f - (i % 2) * .06f, -.1f), new Vector3(.12f, .2f, .34f), i % 2 == 0 ? mDk : mC, new Vector3(0, 0, (i - 3) * 6f));
+                break;
+            case 8:     // Infiltrator: black hood, scarf and a red visor
+                Prim(S, m, new Vector3(0, 1.0f, 0), new Vector3(.62f, .62f, .64f), mBlack);
+                Prim(Cube, m, new Vector3(0, .98f, .3f), new Vector3(.38f, .1f, .08f), g.Glow(new Color(1f, .2f, .2f)));
+                Prim(Cube, m, new Vector3(0, .76f, .12f), new Vector3(.56f, .14f, .46f), mBlack);
+                break;
+        }
+    }
+
+    static void Humanoid(QuakerGame g, CreatureRig r, Transform m, CreatureType type, Color skin, int cls = -1, Color team = default)
+    {
+        bool uni = type == CreatureType.Soldier && cls >= 0;                 // a Team Battle soldier: class colours and uniform, team colours on the helmet and shoulders
+        var mTeam = uni ? g.Solid(team) : null;
         bool soldier = type == CreatureType.Soldier, boss = type == CreatureType.Boss, undead = type == CreatureType.Undead;
         var mCloth = g.Solid(new Color(.22f, .26f, .15f)); var mHelm = g.Solid(new Color(.2f, .24f, .17f)); var mGrey = g.Solid(new Color(.52f, .6f, .5f));
         var mSkin = g.Solid(skin); var mDark = g.Solid(skin * 0.55f); var mLight = g.Solid(Color.Lerp(skin, Color.white, .25f));
@@ -196,7 +267,7 @@ public static class CreatureBuilder
         r.legL = Pivot(m, new Vector3(-.22f, -.35f, 0)); r.legR = Pivot(m, new Vector3(.22f, -.35f, 0));
         foreach (var lg in new[] { r.legL, r.legR })
         {
-            Prim(Cap, lg, new Vector3(0, -.4f, 0), new Vector3(.3f, .42f, .3f), undead ? mCloth : soldier ? mMetal : mDark);
+            Prim(Cap, lg, new Vector3(0, -.4f, 0), new Vector3(.3f, .42f, .3f), undead ? mCloth : soldier && !uni ? mMetal : mDark);
             Prim(Cube, lg, new Vector3(0, -.78f, .08f), new Vector3(.32f, .14f, .46f), mDark);
             if (undead) Prim(Cube, lg, new Vector3(0, -.78f, .08f), new Vector3(.34f, .16f, .48f), mMetal);
             if (!soldier && !undead) for (int i = -1; i <= 1; i++) ConeP(lg, new Vector3(i * .1f, -.8f, .3f), new Vector3(90, 0, 0), .035f, .14f, mBone);
@@ -235,7 +306,7 @@ public static class CreatureBuilder
         }
         else if (soldier)
         {
-            Prim(S, m, new Vector3(0, 1.0f, .02f), new Vector3(.55f, .55f, .58f), mMetal);
+            Prim(S, m, new Vector3(0, 1.0f, .02f), new Vector3(.55f, .55f, .58f), uni && cls <= 4 ? mTeam : mMetal);
             Prim(Cube, m, new Vector3(0, .98f, .26f), new Vector3(.42f, .13f, .1f), mEye);
         }
         else
@@ -257,8 +328,8 @@ public static class CreatureBuilder
         }
         // arms
         r.armL = Pivot(m, new Vector3(-.55f, .55f, 0)); r.armR = Pivot(m, new Vector3(.55f, .55f, 0));
-        Prim(S, m, new Vector3(-.5f, .6f, 0), Vector3.one * (soldier || undead ? .32f : .3f), soldier || undead ? mMetal : mDark);
-        Prim(S, m, new Vector3(.5f, .6f, 0), Vector3.one * (soldier || undead ? .32f : .3f), soldier || undead ? mMetal : mDark);
+        Prim(S, m, new Vector3(-.5f, .6f, 0), Vector3.one * (soldier || undead ? .32f : .3f), uni ? mTeam : soldier || undead ? mMetal : mDark);
+        Prim(S, m, new Vector3(.5f, .6f, 0), Vector3.one * (soldier || undead ? .32f : .3f), uni ? mTeam : soldier || undead ? mMetal : mDark);
         foreach (var arm in new[] { r.armL, r.armR })
         {
             Prim(Cap, arm, new Vector3(0, -.38f, 0), new Vector3(.2f, .38f, .2f), undead ? mCloth : mSkin);
@@ -266,6 +337,7 @@ public static class CreatureBuilder
             if (!soldier && !undead) for (int i = -1; i <= 1; i++) ConeP(arm, new Vector3(i * .07f, -.88f, .05f), new Vector3(180, 0, 0), .03f, .22f, mBone);
         }
         if (soldier) Prim(Cube, r.armR, new Vector3(0, -.8f, 0), new Vector3(.12f, .85f, .16f), mMetal);   // rifle along the arm
+        if (uni) Uniform(g, m, cls, team, skin);
         if (undead)                                                                                          // minigun: housing, ammo drum, ring plates and six barrels
         {
             Prim(Cube, r.armR, new Vector3(0, -.62f, 0), new Vector3(.3f, .55f, .3f), mMetal);

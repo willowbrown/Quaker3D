@@ -119,6 +119,7 @@ public partial class QuakerGame : MonoBehaviour
             else if (s == "-tmtest") tmTest = true;
             else if (s == "-rjtest") rjTest = true;
             else if (s == "-stancetest") stanceTest = true;
+            else if (s == "-uniformtest") { stanceTest = true; uniformTest = true; }
             else if (s == "-nobots") noBots = true;
             else if (s == "-botdebug") botDebug = true;
             else if (s == "-dedicated") { dedicated = true; BeginGame(NetRole.Host, ModeArg(a, i)); }

@@ -1,3 +1,4 @@
+﻿using System.Linq;
 using UnityEngine;
 
 // Sitting (Z) and lying prone (X). The body's centre (ps.pos) never moves: only the capsule, the eye height and the
@@ -55,18 +56,26 @@ public partial class QuakerGame
 // Test hook (-stancetest): three frozen soldiers on the open field, standing, sitting and lying prone, side by side in front of you.
 public partial class QuakerGame
 {
-    static bool stanceTest; int stStage;
+    public static bool stanceTest, uniformTest; int stStage;
     void StanceTestTick(PlayerState ps)
     {
         float t = Time.time;
         if (stStage == 0 && t > 4f)
         {
-            stStage = 1; var at = new Vector3(15.5f * Cell, 1.1f, 20.5f * Cell); Teleport(at); yaw = 0; pitch = 6f;
+            stStage = 1; classMenu = false; Cursor.lockState = CursorLockMode.Locked; var at = new Vector3(15.5f * Cell, 1.1f, 20.5f * Cell); Teleport(at); yaw = 0; pitch = 10f;
+            if (uniformTest)
+            {
+                int tm = ps.team == 0 ? 1 : 0, n = 0;     // one soldier of each class, in a row, facing you
+                foreach (var q in players.Values.Where(z => z.isBot && z.alive && z.team == tm).OrderBy(z => z.cls))
+                { q.pos = at + new Vector3((n - 4) * 1.7f, 0, 12.5f); q.yaw = 180f; q.pitch = 0; q.stance = 0; q.cloak = false; n++; }
+                Debug.Log("[Quaker] UNIFORMS: placed " + n);
+                stStage = 3; return;
+            }
             int k = 0;
             foreach (var q in players.Values)
             {
                 if (!q.isBot || !q.alive || k > 2) continue;
-                q.pos = at + new Vector3((k - 1) * 2.6f, 0, 6f + (k == 2 ? 1f : 0f)); q.yaw = 180f; q.pitch = 0; q.stance = k; q.cloak = false; k++;
+                q.pos = at + new Vector3((k - 1) * 3.4f, 0, 7.5f); q.yaw = 90f; q.pitch = 0; q.stance = k; q.cloak = false; k++;
             }
             Debug.Log("[Quaker] STANCE: placed " + k + " soldiers");
         }

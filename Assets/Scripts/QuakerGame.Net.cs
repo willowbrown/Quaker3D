@@ -357,7 +357,7 @@ public partial class QuakerGame
                 var col = g.AddComponent<CapsuleCollider>(); col.radius = .45f; col.height = 2f;
                 var av = g.AddComponent<PlayerAvatar>(); av.id = p.id;
                 bool tm = mode == GameMode.Team; float sz = tm ? (p.cls == 4 ? 1.2f : p.cls == 0 ? .92f : 1f) : 1f;       // the Tank is bigger, the Runner smaller
-                av.rig = CreatureBuilder.Build(this, CreatureType.Soldier, g.transform, tm ? TeamColor(p.team) : AvatarColor(p.id), sz);
+                av.rig = tm ? CreatureBuilder.Build(this, CreatureType.Soldier, g.transform, CreatureBuilder.ClassColors[Mathf.Clamp(p.cls, 0, 8)], sz, Mathf.Clamp(p.cls, 0, 8), TeamColor(p.team)) : CreatureBuilder.Build(this, CreatureType.Soldier, g.transform, AvatarColor(p.id), sz);
                 p.avatar = av; p.avTeam = p.team; p.avCls = p.cls;
             }
             else if (mode == GameMode.Team && (p.avTeam != p.team || p.avCls != p.cls)) { Destroy(p.avatar.gameObject); p.avatar = null; continue; }      // changed team or class: rebuild next frame
