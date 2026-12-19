@@ -13,7 +13,22 @@ public class CreatureRig : MonoBehaviour
     public Color gibColor = Color.red;
     public float attackRange = 3.4f;
     public float aimPitch;                       // soldiers only
+    public int stance; float stK;                // soldiers only: 0 stand, 1 sit, 2 prone (stK eases toward it)
     Vector3 lastPos, modelBase; float phase, speed, seed; bool attacking, init;
+
+    float P(float stand, float sit, float prone) => stK <= 1f ? Mathf.Lerp(stand, sit, stK) : Mathf.Lerp(sit, prone, stK - 1f);
+
+    // Sitting: legs straight out in front, body low. Prone: lying face down along the ground, rifle still aimed where you look.
+    void PoseStance(float sw)
+    {
+        float sc = model.localScale.y;
+        float tilt = P(0f, 0f, 90f);
+        model.localPosition = new Vector3(modelBase.x, P(modelBase.y, -.98f + .4f * sc, -1f + .32f * sc), modelBase.z);
+        model.localRotation = Quaternion.Euler(tilt, 0, 0);
+        legL.localRotation = Quaternion.Euler(P(sw, -88f, sw * .3f), 0, P(0f, 8f, 4f)); legR.localRotation = Quaternion.Euler(P(-sw, -88f, -sw * .3f), 0, P(0f, -8f, -4f));
+        armR.localRotation = Quaternion.Euler(-90f + aimPitch - tilt, 0, 0);
+        armL.localRotation = Quaternion.Euler(-70f + aimPitch - tilt, 0, 15f);
+    }
 
     public void SetFlash(bool on)
     {
@@ -71,6 +86,8 @@ public class CreatureRig : MonoBehaviour
                     else { armL.localRotation = Quaternion.Euler(-sw * .8f, 0, 0); armR.localRotation = Quaternion.Euler(sw * .8f, 0, 0); }
                     model.localPosition = modelBase + Vector3.up * Mathf.Abs(Mathf.Sin(phase)) * .07f * amp;
                     model.localRotation = Quaternion.Euler(amp * 8f + (attacking ? 12f : 0), 0, 0);
+                    stK = Mathf.MoveTowards(stK, type == CreatureType.Soldier ? stance : 0, Time.deltaTime * 4f);
+                    if (stK > .01f) PoseStance(sw);
                     break;
                 }
             case CreatureType.Hound:

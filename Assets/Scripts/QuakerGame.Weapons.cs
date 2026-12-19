@@ -56,7 +56,7 @@ public partial class QuakerGame
         dir.Normalize(); p.lastFire = Time.time; if (def.kind != 4) p.ammos[w]--;
 
         Physics.SyncTransforms();
-        Vector3 from = p.pos + Vector3.up * 0.7f;
+        Vector3 from = p.pos + Vector3.up * EyeY[Mathf.Clamp(p.stance, 0, 2)];      // shots leave from the eye: low when sitting or prone
         if (def.kind == 3 || def.kind == 4) { ConeBlast(p, from, dir, def, w); return; }
         if (def.kind == 5) { Lightning(p, from, dir, def, w); return; }
         for (int i = 0; i < def.pellets; i++) FireRay(p, from, Spread(dir, def.spread), def, w);
@@ -175,7 +175,7 @@ public partial class QuakerGame
             foreach (var q in new System.Collections.Generic.List<PlayerState>(players.Values))
             {
                 if (!CanHurt(sh, q.id) || !q.alive) continue;
-                float d = Vector3.Distance(q.pos, pt);
+                float d = Vector3.Distance(q.Body, pt);
                 if (d < rad) ApplyDamage(q.id, d < KillRadius * (rad / def.splashRadius) ? 99999 : Mathf.Max(1, Mathf.RoundToInt(sd * (1f - d / rad))), shooter);      // close to the blast: dead
             }
         }

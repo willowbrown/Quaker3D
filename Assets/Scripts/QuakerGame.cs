@@ -33,6 +33,8 @@ public class PlayerState
     public bool alive = true;
     public bool ghost;                          // dedicated server: the host's own stand-in, never alive, never sent to clients
     public bool isBot; public BotBrain brain;     // Team Battle: a computer player the host runs
+    public int stance;                          // 0 standing, 1 sitting, 2 lying prone (pos stays where the standing body would be)
+    public Vector3 Body => pos + Vector3.down * (stance == 1 ? .35f : stance == 2 ? .65f : 0f);      // where the body really is, for aiming and blasts
     public int team, cls, nextCls = 1;          // Team Battle: 0 red / 1 blue, current class, class for the next respawn
     public bool hasFlag, cloak, cloakWant; public float cloakE = 6f, acc; public int avTeam, avCls;
     public byte spawnSeq;
@@ -116,6 +118,7 @@ public partial class QuakerGame : MonoBehaviour
             else if (s == "-class" && i + 1 < a.Length) int.TryParse(a[i + 1], out botClass);
             else if (s == "-tmtest") tmTest = true;
             else if (s == "-rjtest") rjTest = true;
+            else if (s == "-stancetest") stanceTest = true;
             else if (s == "-nobots") noBots = true;
             else if (s == "-botdebug") botDebug = true;
             else if (s == "-dedicated") { dedicated = true; BeginGame(NetRole.Host, ModeArg(a, i)); }
@@ -658,7 +661,8 @@ public partial class QuakerGame : MonoBehaviour
         pitch = Mathf.Clamp(pitch - my * QuakerSettings.sens, -85, 85);
         cc.transform.rotation = Quaternion.Euler(0, yaw, 0);
         cam.localRotation = Quaternion.Euler(pitch, 0, 0);
-        cam.localPosition = Vector3.Lerp(cam.localPosition, new Vector3(0, ps.alive ? 0.7f : -0.7f, 0), Time.deltaTime * 6);
+        StanceTick(ps, ref jump, ref sprint, out float stanceMul);
+        cam.localPosition = Vector3.Lerp(cam.localPosition, new Vector3(0, ps.alive ? EyeY[stance] : -0.7f, 0), Time.deltaTime * 6);
 
         Vector3 move = cc.transform.right * hx + cc.transform.forward * vz;
         if (move.sqrMagnitude > 1) move.Normalize();
@@ -667,7 +671,7 @@ public partial class QuakerGame : MonoBehaviour
         bool kicked = launch;
         if (launch) { vy = launchVy; kvel = launchK; launch = false; airJumps = 1; }                        // a rocket blast under your feet (rocket jump)
         vy -= 22f * Time.deltaTime;
-        cc.Move((move * (sprint ? 11f : 8f) * classSpeed + Vector3.up * vy + kvel) * Time.deltaTime);
+        cc.Move((move * (sprint ? 11f : 8f) * classSpeed * stanceMul + Vector3.up * vy + kvel) * Time.deltaTime);
         if ((cc.collisionFlags & CollisionFlags.Above) != 0 && vy > 0) vy = 0;                              // bumped your head on a roof or ceiling
         if (kicked) { }
         else if (cc.isGrounded) kvel = Vector3.MoveTowards(kvel, Vector3.zero, 70f * Time.deltaTime);
@@ -691,6 +695,7 @@ public partial class QuakerGame : MonoBehaviour
 
     void Teleport(Vector3 p)
     {
+        if (stance != 0) SetStance(0);
         cc.enabled = false; cc.transform.position = p; cc.enabled = true; vy = 0; kvel = Vector3.zero; launch = false;
     }
 
@@ -771,6 +776,7 @@ public partial class QuakerGame : MonoBehaviour
     void Respawn(PlayerState p, bool afterDeath = false)
     {
         if (p.ghost) { p.alive = false; p.health = 0; p.pos = new Vector3(0, -300, 0); return; }
+        p.stance = 0;
         if (mode == GameMode.Team)
         {
             if (p.hasFlag) DropFlag(p);

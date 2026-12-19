@@ -157,7 +157,8 @@ public partial class QuakerGame
                     {
                         p.lastSeen = Time.time;
                         Vector3 pos = RV(r); p.yaw = r.ReadSingle(); p.pitch = r.ReadSingle();
-                        p.cloakWant = r.BaseStream.Position < r.BaseStream.Length && (r.ReadByte() & 1) != 0;
+                        if (r.BaseStream.Position < r.BaseStream.Length) { int fl = r.ReadByte(); p.cloakWant = (fl & 1) != 0; p.stance = Mathf.Min(2, (fl >> 1) & 3); }      // bit 0 cloak, bits 1-2 stance
+                        else p.cloakWant = false;
                         if (p.alive && Time.time >= p.ignoreInputUntil) p.pos = pos;
                     }
                     break;
@@ -250,7 +251,7 @@ public partial class QuakerGame
             if (p.ghost) continue;
             w.Write((byte)p.id); w.Write(p.name); W(w, p.pos); w.Write(p.yaw); w.Write(p.pitch);
             w.Write((short)p.health); w.Write((short)p.kills); w.Write((short)p.deaths);
-            w.Write(p.alive); w.Write(p.spawnSeq);
+            w.Write((byte)((p.alive ? 1 : 0) | (Mathf.Clamp(p.stance, 0, 2) << 1))); w.Write(p.spawnSeq);      // bit 0 alive, bits 1-2 stance
             w.Write((byte)Mathf.Clamp(Mathf.CeilToInt(p.respawnAt - t), 0, 99));
             w.Write((byte)((p.team & 1) | (Mathf.Clamp(p.cls, 0, 15) << 1) | (p.hasFlag ? 32 : 0) | (p.cloak ? 64 : 0) | (p.isBot ? 128 : 0)));
             w.Write(p.owned); for (int i = 0; i < Weapons.Count; i++) if (((p.owned >> i) & 1) != 0) w.Write((short)p.ammos[i]);      // only the weapons they own (keeps 18-player snapshots small)
@@ -284,7 +285,7 @@ public partial class QuakerGame
         {
             nextInput = Time.time + 0.05f;
             var ps = players[localId];
-            var w = Begin(Msg.Input); W(w, ps.pos); w.Write(ps.yaw); w.Write(ps.pitch); w.Write((byte)(wantCloak ? 1 : 0)); SendTo(serverEp);
+            var w = Begin(Msg.Input); W(w, ps.pos); w.Write(ps.yaw); w.Write(ps.pitch); w.Write((byte)((wantCloak ? 1 : 0) | (Mathf.Clamp(ps.stance, 0, 2) << 1))); SendTo(serverEp);
         }
         if (Time.time - lastRecv > 8f)
         {
@@ -305,7 +306,7 @@ public partial class QuakerGame
         {
             int id = r.ReadByte(); string name = r.ReadString(); Vector3 pos = RV(r); float yw = r.ReadSingle(), pt = r.ReadSingle();
             int hp = r.ReadInt16(), kills = r.ReadInt16(), deaths = r.ReadInt16();
-            bool alive = r.ReadBoolean(); byte seq = r.ReadByte(); int rin = r.ReadByte();
+            int aliveByte = r.ReadByte(); bool alive = (aliveByte & 1) != 0; int stn = Mathf.Min(2, (aliveByte >> 1) & 3); byte seq = r.ReadByte(); int rin = r.ReadByte();
             int tc = r.ReadByte();
             ushort owned = r.ReadUInt16(); var ammos = new int[Weapons.Count]; for (int k = 0; k < Weapons.Count; k++) if (((owned >> k) & 1) != 0) ammos[k] = r.ReadInt16();
             int armor = r.ReadInt16(), armorTier = r.ReadSByte();
@@ -317,7 +318,7 @@ public partial class QuakerGame
                 if (hp < p.health && alive) { hurt = 1; PlayLocal(Sfx.Hurt); }
                 if (seq != p.spawnSeq) { Teleport(pos); p.pos = pos; respawned = true; }
             }
-            else { p.pos = pos; p.yaw = yw; p.pitch = pt; }
+            else { p.pos = pos; p.yaw = yw; p.pitch = pt; p.stance = stn; }
             p.name = name; p.health = hp; p.owned = owned; p.ammos = ammos; p.armor = armor; p.armorTier = armorTier; p.kills = kills; p.deaths = deaths;
             p.alive = alive; p.spawnSeq = seq; p.respawnIn = rin;
             p.team = tc & 1; p.cls = (tc >> 1) & 15; p.hasFlag = (tc & 32) != 0; p.cloak = (tc & 64) != 0; p.isBot = (tc & 128) != 0;
@@ -360,7 +361,7 @@ public partial class QuakerGame
                 p.avatar = av; p.avTeam = p.team; p.avCls = p.cls;
             }
             else if (mode == GameMode.Team && (p.avTeam != p.team || p.avCls != p.cls)) { Destroy(p.avatar.gameObject); p.avatar = null; continue; }      // changed team or class: rebuild next frame
-            p.avatar.target = p.pos; p.avatar.yaw = p.yaw; if (p.avatar.rig) p.avatar.rig.aimPitch = p.pitch;
+            p.avatar.target = p.pos; p.avatar.yaw = p.yaw; p.avatar.stance = p.stance; if (p.avatar.rig) p.avatar.rig.aimPitch = p.pitch;
             bool vis = p.alive && !(mode == GameMode.Team && p.cloak && players.TryGetValue(localId, out var me) && me.team != p.team);      // a cloaked enemy cannot be seen
             if (p.avatar.gameObject.activeSelf != vis) p.avatar.gameObject.SetActive(vis);
         }

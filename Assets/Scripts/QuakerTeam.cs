@@ -285,6 +285,7 @@ public partial class QuakerGame
     {
         if (tmTest) TeamTestTick(ps);
         if (rjTest) RjTestTick(ps);
+        if (stanceTest) StanceTestTick(ps);
         if (Input.GetKeyDown(KeyCode.C) && ps != null && Cursor.lockState == CursorLockMode.Locked) { classMenu = true; Cursor.lockState = CursorLockMode.None; }
         var cl = Classes[Mathf.Clamp(ps.cls, 0, Classes.Length - 1)];
         speedMul = cl.speed;

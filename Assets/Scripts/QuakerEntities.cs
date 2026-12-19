@@ -4,9 +4,21 @@ public class PlayerAvatar : MonoBehaviour
 {
     public int id; public bool isLocal; public CreatureRig rig;
     public Vector3 target; public float yaw;
+    public int stance; int shown = -1; CapsuleCollider col;
     void Update()
     {
         if (isLocal) return;
+        if (stance != shown)          // sitting or lying down: reshape the hit box and pose the body
+        {
+            shown = stance; if (col == null) col = GetComponent<CapsuleCollider>();
+            if (col != null)
+            {
+                if (stance == 2) { col.direction = 2; col.radius = .3f; col.height = 2.2f; col.center = new Vector3(0, -.7f, .1f); }
+                else if (stance == 1) { col.direction = 1; col.radius = .45f; col.height = 1.7f; col.center = new Vector3(0, -.15f, 0); }
+                else { col.direction = 1; col.radius = .45f; col.height = 2f; col.center = Vector3.zero; }
+            }
+            if (rig != null) rig.stance = stance;
+        }
         transform.position = Vector3.Lerp(transform.position, target, Mathf.Clamp01(Time.deltaTime * 14f));
         transform.rotation = Quaternion.Euler(0, yaw, 0);
     }

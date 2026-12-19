@@ -75,8 +75,9 @@ public partial class QuakerGame
     // ---------------------------------------------------------------- one bot, one frame
     void BotThink(PlayerState p, float t, float dt)
     {
+        if (stanceTest) return;                      // test hook: frozen soldiers
         var b = p.brain; var cl = Classes[Mathf.Clamp(p.cls, 0, Classes.Length - 1)];
-        int own = p.team & 1; Vector3 eye = p.pos + Vector3.up * .7f;
+        int own = p.team & 1; Vector3 eye = p.pos + Vector3.up * EyeY[Mathf.Clamp(p.stance, 0, 2)];
         if (t >= b.ammoAt) { b.ammoAt = t + 1f; foreach (int g in cl.guns) if (Weapons.All[g].kind != 4) p.ammos[g] = Weapons.All[g].maxAmmo; }
 
         // look around and decide what to do about four times a second
@@ -135,7 +136,7 @@ public partial class QuakerGame
         // ---- aim and shoot
         if (tgt != null)
         {
-            Vector3 to = (tgt.pos + Vector3.up * .15f) - eye; float flatLen = new Vector2(to.x, to.z).magnitude;
+            Vector3 to = (tgt.Body + Vector3.up * .15f) - eye; float flatLen = new Vector2(to.x, to.z).magnitude;
             float wantYaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, wantPitch = -Mathf.Atan2(to.y, flatLen) * Mathf.Rad2Deg;
             p.yaw = Mathf.MoveTowardsAngle(p.yaw, wantYaw, 420f * dt); p.pitch = Mathf.MoveTowards(p.pitch, wantPitch, 300f * dt);
             float err = Mathf.Abs(Mathf.DeltaAngle(p.yaw, wantYaw));
@@ -233,7 +234,7 @@ public partial class QuakerGame
     bool BotSees(Vector3 eye, PlayerState q)
     {
         if (q.pos.y - 1.1f > BotSightCeiling) return false;      // nobody standing higher than 6 feet above the ground can be seen: a roof is safe from bots
-        Vector3 to = q.pos + Vector3.up * .15f, d = to - eye; float len = d.magnitude; if (len < .6f) return true;
+        Vector3 to = q.Body + Vector3.up * .15f, d = to - eye; float len = d.magnitude; if (len < .6f) return true;
         int n = Physics.RaycastNonAlloc(eye, d / len, botHits, len, ~0, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < n; i++)
         {
