@@ -11,6 +11,7 @@ public static class QuakerBuild
     [MenuItem("Quaker/Include Shaders")]
     public static void EnsureShaders()
     {
+        EnsurePadAxes();
         var gs = AssetDatabase.LoadAssetAtPath<Object>("ProjectSettings/GraphicsSettings.asset");
         var so = new SerializedObject(gs);
         var list = so.FindProperty("m_AlwaysIncludedShaders");
@@ -26,6 +27,27 @@ public static class QuakerBuild
         }
         so.ApplyModifiedPropertiesWithoutUndo();
         AssetDatabase.SaveAssets();
+    }
+
+    // Game controller: ten raw joystick axes (PadAxis1..10) for the controller code to read.
+    public static void EnsurePadAxes()
+    {
+        var asset = AssetDatabase.LoadAssetAtPath<Object>("ProjectSettings/InputManager.asset");
+        var so = new SerializedObject(asset); var axes = so.FindProperty("m_Axes");
+        for (int n = 1; n <= 10; n++)
+        {
+            string name = "PadAxis" + n; bool have = false;
+            for (int i = 0; i < axes.arraySize; i++) if (axes.GetArrayElementAtIndex(i).FindPropertyRelative("m_Name").stringValue == name) have = true;
+            if (have) continue;
+            axes.arraySize++; var e = axes.GetArrayElementAtIndex(axes.arraySize - 1);
+            e.FindPropertyRelative("m_Name").stringValue = name;
+            foreach (var f in new[] { "descriptiveName", "descriptiveNegativeName", "negativeButton", "positiveButton", "altNegativeButton", "altPositiveButton" }) e.FindPropertyRelative(f).stringValue = "";
+            e.FindPropertyRelative("gravity").floatValue = 0f; e.FindPropertyRelative("dead").floatValue = 0f; e.FindPropertyRelative("sensitivity").floatValue = 1f;
+            e.FindPropertyRelative("snap").boolValue = false; e.FindPropertyRelative("invert").boolValue = false;
+            e.FindPropertyRelative("type").intValue = 2; e.FindPropertyRelative("axis").intValue = n - 1; e.FindPropertyRelative("joyNum").intValue = 0;
+            Debug.Log("Input axis added: " + name);
+        }
+        so.ApplyModifiedPropertiesWithoutUndo(); AssetDatabase.SaveAssets();
     }
 
     // macOS: one app that runs on both Apple Silicon and Intel Macs.

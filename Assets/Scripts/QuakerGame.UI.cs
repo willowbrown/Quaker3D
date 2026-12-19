@@ -43,7 +43,7 @@ public partial class QuakerGame
         if (page != MenuPage.Single) menuSaveRead = false;
         else if (!menuSaveRead) { menuSave = ReadSave(); menuSaveRead = true; }
         bool canSavePage = inGame && role == NetRole.Offline;
-        float w = 520, h = page == MenuPage.Multi ? 780 + Mathf.Max(0, Mathf.Min(lanView.Count, 5) - 1) * 36 : page == MenuPage.Options ? 470 : page == MenuPage.Single && menuSave != null ? 480 : inGame ? (canSavePage ? 510 : 440) : 380;
+        float w = 520, h = page == MenuPage.Multi ? 780 + Mathf.Max(0, Mathf.Min(lanView.Count, 5) - 1) * 36 : page == MenuPage.Options ? (optTab == 2 && QuakerPad.Present ? 700 : 470) : page == MenuPage.Single && menuSave != null ? 480 : inGame ? (canSavePage ? 510 : 440) : 380;
         h = Mathf.Min(h, Screen.height - 20);                                   // small windows: the Multiplayer page scrolls
         GUILayout.BeginArea(new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h), GUI.skin.box);
         GUILayout.Label("QUAKER 3D", big);
@@ -183,7 +183,7 @@ public partial class QuakerGame
     // Sound and video settings; used by the main menu and the pause menu.
     void DrawOptions()
     {
-        optTab = GUILayout.Toolbar(optTab, new[] { "Sound", "Video" }, GUILayout.Height(38));
+        optTab = GUILayout.Toolbar(optTab, new[] { "Sound", "Video", "Controller" }, GUILayout.Height(38));
         GUILayout.Space(14);
         if (optTab == 0)
         {
@@ -193,6 +193,7 @@ public partial class QuakerGame
             GUILayout.Space(6);
             if (GUILayout.Button("Test sound", GUILayout.Height(36))) { Sfx.Play(Sfx.Shot0 + 1, cam ? cam.position : Vector3.zero); }
         }
+        else if (optTab == 2) DrawPadSetup();
         else
         {
             bool fs = GUILayout.Toggle(QuakerSettings.fullscreen, "  Fullscreen", GUILayout.Height(28));
@@ -316,7 +317,7 @@ public partial class QuakerGame
             GUI.color = Color.white;
         }
 
-        if (Input.GetKey(KeyCode.Tab)) { if (mode == GameMode.Team) DrawTeamScoreboard(); else DrawScoreboard(); }
+        if (Input.GetKey(KeyCode.Tab) || QuakerPad.Held(PadAct.Scoreboard)) { if (mode == GameMode.Team) DrawTeamScoreboard(); else DrawScoreboard(); }
 
         if (!bot && Cursor.lockState != CursorLockMode.Locked) { if (classMenu) DrawClassMenu(); else DrawMenu(); }
     }

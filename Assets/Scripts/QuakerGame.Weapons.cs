@@ -19,6 +19,7 @@ public partial class QuakerGame
         for (int k = 0; k < Weapons.Count; k++)
             if (Input.GetKeyDown(k < 9 ? KeyCode.Alpha1 + k : KeyCode.Alpha0) && ((ps.owned >> k) & 1) != 0) SelectWeapon(k);
         float sc = Input.mouseScrollDelta.y;
+        if (QuakerPad.Down(PadAct.NextGun)) sc = 1f; else if (QuakerPad.Down(PadAct.PrevGun)) sc = -1f;
         if (sc != 0)
         {
             int dir = sc > 0 ? 1 : -1;

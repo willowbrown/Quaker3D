@@ -121,6 +121,8 @@ public partial class QuakerGame : MonoBehaviour
             else if (s == "-stancetest") stanceTest = true;
             else if (s == "-uniformtest") { stanceTest = true; uniformTest = true; }
             else if (s == "-nobots") noBots = true;
+            else if (s == "-padfake") QuakerPad.Fake = true;
+            else if (s == "-opttab" && i + 1 < a.Length) int.TryParse(a[i + 1], out optTab);
             else if (s == "-botdebug") botDebug = true;
             else if (s == "-dedicated") { dedicated = true; BeginGame(NetRole.Host, ModeArg(a, i)); }
             else if (s == "-dsshot" && i + 1 < a.Length) float.TryParse(a[i + 1], out dsShot);
@@ -599,6 +601,8 @@ public partial class QuakerGame : MonoBehaviour
     // ---------------------------------------------------------------- local player
     void Update()
     {
+        QuakerPad.Tick();
+        if (Cursor.lockState != CursorLockMode.Locked && Application.isFocused) QuakerPad.MenuCursor(Time.unscaledDeltaTime);
         LanTick();
         if (Input.GetKeyDown(KeyCode.F11) || (Input.GetKeyDown(KeyCode.Return) && (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt))))
         {
@@ -637,7 +641,7 @@ public partial class QuakerGame : MonoBehaviour
     {
         var ps = players[localId];
         flash = Mathf.Max(0, flash - Time.deltaTime * 6); hurt = Mathf.Max(0, hurt - Time.deltaTime * 2);
-        if (Input.GetKeyDown(KeyCode.Escape) && !bot)
+        if ((Input.GetKeyDown(KeyCode.Escape) || QuakerPad.Down(PadAct.Pause)) && !bot)
         {
             if (classMenu) { classMenu = false; Cursor.lockState = CursorLockMode.Locked; }
             else if (Cursor.lockState == CursorLockMode.Locked) { Cursor.lockState = CursorLockMode.None; page = MenuPage.Main; }   // pause: show the main menu
@@ -653,6 +657,11 @@ public partial class QuakerGame : MonoBehaviour
             sprint = Input.GetKey(KeyCode.LeftShift); jump = Input.GetKeyDown(KeyCode.Space);
             fire = Input.GetMouseButton(0);
             if (bot) { mx = 45f * Time.deltaTime / Mathf.Max(.01f, QuakerSettings.sens); my = 0; hx = 0; vz = 1; fire = true; jump = false; }
+            if (!bot && QuakerPad.Present)
+            {
+                var pm = QuakerPad.Move(); hx = Mathf.Clamp(hx + pm.x, -1f, 1f); vz = Mathf.Clamp(vz + pm.y, -1f, 1f);
+                sprint |= QuakerPad.Held(PadAct.Sprint); jump |= QuakerPad.Down(PadAct.Jump); fire |= QuakerPad.Held(PadAct.Fire);
+            }
         }
         if (stairsOn && (stairBot || stairView >= 0)) StairTestTick(ps, ref hx, ref vz, ref fire, ref mx, ref my);
         float classSpeed = 1f;
@@ -660,6 +669,7 @@ public partial class QuakerGame : MonoBehaviour
         mx = Mathf.Clamp(mx, -4f, 4f); my = Mathf.Clamp(my, -4f, 4f);          // ignore wild spikes in mouse movement
         yaw += mx * QuakerSettings.sens;
         pitch = Mathf.Clamp(pitch - my * QuakerSettings.sens, -85, 85);
+        if (!bot && QuakerPad.Present && ps.alive && Cursor.lockState == CursorLockMode.Locked) { var pl = QuakerPad.Look(Time.deltaTime); yaw += pl.x; pitch = Mathf.Clamp(pitch + pl.y, -85, 85); }
         cc.transform.rotation = Quaternion.Euler(0, yaw, 0);
         cam.localRotation = Quaternion.Euler(pitch, 0, 0);
         StanceTick(ps, ref jump, ref sprint, out float stanceMul);
@@ -680,7 +690,7 @@ public partial class QuakerGame : MonoBehaviour
 
         ps.pos = cc.transform.position; ps.yaw = yaw; ps.pitch = pitch;
 
-        if (Input.GetKeyDown(KeyCode.M) && ps.alive) mapMode = (mapMode + 1) % 3;
+        if ((Input.GetKeyDown(KeyCode.M) || QuakerPad.Down(PadAct.Map)) && ps.alive) mapMode = (mapMode + 1) % 3;
         UpdateAutomap(ps); BossTestTick(ps); SaveTestTick(ps);
         if (Input.GetKeyDown(KeyCode.F5) && role == NetRole.Offline && !bot) SaveGame();                 // quick save
         WeaponInput(ps);

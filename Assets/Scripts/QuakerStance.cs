@@ -41,8 +41,8 @@ public partial class QuakerGame
         bool live = ps.alive && !bot && !classMenu && Cursor.lockState == CursorLockMode.Locked;
         if (live)
         {
-            if (Input.GetKeyDown(KeyCode.Z)) want = stance == 1 ? 0 : 1;
-            else if (Input.GetKeyDown(KeyCode.X)) want = stance == 2 ? 0 : 2;
+            if (Input.GetKeyDown(KeyCode.Z) || QuakerPad.Down(PadAct.Sit)) want = stance == 1 ? 0 : 1;
+            else if (Input.GetKeyDown(KeyCode.X) || QuakerPad.Down(PadAct.Prone)) want = stance == 2 ? 0 : 2;
             else if (jump && stance != 0) { want = 0; jump = false; }               // jump gets you up
         }
         bool force = !ps.alive || launch;                                           // dead, or blown into the air: on your feet at once

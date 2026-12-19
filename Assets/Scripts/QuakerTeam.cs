@@ -286,10 +286,10 @@ public partial class QuakerGame
         if (tmTest) TeamTestTick(ps);
         if (rjTest) RjTestTick(ps);
         if (stanceTest) StanceTestTick(ps);
-        if (Input.GetKeyDown(KeyCode.C) && ps != null && Cursor.lockState == CursorLockMode.Locked) { classMenu = true; Cursor.lockState = CursorLockMode.None; }
+        if ((Input.GetKeyDown(KeyCode.C) || QuakerPad.Down(PadAct.ClassMenu)) && ps != null && Cursor.lockState == CursorLockMode.Locked) { classMenu = true; Cursor.lockState = CursorLockMode.None; }
         var cl = Classes[Mathf.Clamp(ps.cls, 0, Classes.Length - 1)];
         speedMul = cl.speed;
-        bool rmb = ps.alive && (bot || Cursor.lockState == CursorLockMode.Locked) && Input.GetMouseButton(1);
+        bool rmb = ps.alive && (bot || Cursor.lockState == CursorLockMode.Locked) && (Input.GetMouseButton(1) || QuakerPad.Held(PadAct.Zoom));
         wantCloak = rmb && ps.cls == 8;
         ps.cloakWant = wantCloak;
         if (wantCloak && ps.cloak) fire = false;
