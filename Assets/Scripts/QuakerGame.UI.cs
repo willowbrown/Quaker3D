@@ -183,7 +183,7 @@ public partial class QuakerGame
     // Sound and video settings; used by the main menu and the pause menu.
     void DrawOptions()
     {
-        optTab = GUILayout.Toolbar(optTab, new[] { "Sound", "Video", "Controller" }, GUILayout.Height(38));
+        optTab = GUILayout.Toolbar(optTab, new[] { "Sound", "Video", "Controller", "Aiming" }, GUILayout.Height(38));
         GUILayout.Space(14);
         if (optTab == 0)
         {
@@ -194,6 +194,12 @@ public partial class QuakerGame
             if (GUILayout.Button("Test sound", GUILayout.Height(36))) { Sfx.Play(Sfx.Shot0 + 1, cam ? cam.position : Vector3.zero); }
         }
         else if (optTab == 2) DrawPadSetup();
+        else if (optTab == 3)
+        {
+            QuakerSettings.aim = SliderRow("Auto aim", QuakerSettings.aim, 0, 1, "{0:P0}");
+            GUILayout.Space(8);
+            GUILayout.Label(QuakerSettings.aim <= .01f ? "Off: your shots go exactly where the crosshair points." : "Your shots are pulled toward the enemy nearest your crosshair, when you can see them. Turn it down for a more manual game, up for more help.", GUILayout.Height(70));
+        }
         else
         {
             bool fs = GUILayout.Toggle(QuakerSettings.fullscreen, "  Fullscreen", GUILayout.Height(28));

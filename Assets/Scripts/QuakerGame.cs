@@ -120,6 +120,7 @@ public partial class QuakerGame : MonoBehaviour
             else if (s == "-class" && i + 1 < a.Length) int.TryParse(a[i + 1], out botClass);
             else if (s == "-tmtest") tmTest = true;
             else if (s == "-rjtest") rjTest = true;
+            else if (s == "-aimtest") aimTest = true;
             else if (s == "-roofbot" && i + 1 < a.Length) int.TryParse(a[i + 1], out roofBot);
             else if (s == "-stancetest") stanceTest = true;
             else if (s == "-uniformtest") { stanceTest = true; uniformTest = true; }
@@ -668,6 +669,7 @@ public partial class QuakerGame : MonoBehaviour
         }
         if (stairsOn && (stairBot || stairView >= 0)) StairTestTick(ps, ref hx, ref vz, ref fire, ref mx, ref my);
         if (roofBot >= 0 && outdoor) RoofBotTick(ps, ref vz);
+        if (aimTest) AimTestTick(ps);
         float classSpeed = 1f;
         if (mode == GameMode.Team && !ps.ghost) TeamLocalInput(ps, ref classSpeed, ref jump, ref fire);
         mx = Mathf.Clamp(mx, -4f, 4f); my = Mathf.Clamp(my, -4f, 4f);          // ignore wild spikes in mouse movement
@@ -704,8 +706,7 @@ public partial class QuakerGame : MonoBehaviour
         {
             nextFire = Time.time + wd.rate; flash = Mathf.Max(flash, wd.kick > 1f ? 1f : .6f);
             if (gun) gun.Kick(wd.kick);
-            if (role == NetRole.Client) SendFire(cam.forward, cur); else HostFire(localId, cam.forward, cur);
-        }
+            { var fdir = AimDir(ps, cam.forward); if (role == NetRole.Client) SendFire(fdir, cur); else HostFire(localId, fdir, cur); }        }
     }
 
     void Teleport(Vector3 p)
