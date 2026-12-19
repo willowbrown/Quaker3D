@@ -284,6 +284,7 @@ public partial class QuakerGame
         }
         GUI.color = Color.white;
         string top = mode == GameMode.Pvp ? $"FRAGS {ps.kills}/{FragLimit}" : mode == GameMode.Team ? $"KILLS {ps.kills}" : $"KILLS {ps.kills}   ENEMIES LEFT {enemies.Count(e => !e.dead)}";
+        if (ps.alive && (ps.stealth || (ps.cloak && ps.cls != 8)) && mode != GameMode.Coop) { GUI.color = Color.cyan; GUI.Label(new Rect(0, Screen.height * .58f, Screen.width, 30 * sc), "HIDDEN - you appear when you move or fire", new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(18 * sc), alignment = TextAnchor.MiddleCenter }); GUI.color = Color.white; }
         if (mode == GameMode.Team) DrawTeamHud(ps, sc);
         GUI.Label(new Rect(20, 10, 600, 40), top, small);
         DrawAutomap(sc); DrawBossBar(sc);

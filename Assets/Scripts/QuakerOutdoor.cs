@@ -10,6 +10,7 @@ public static class OutdoorMap
 {
     public const int W = 60, H = 40;
     public struct Prop { public float x, z, sx, sz, yaw; }
+    public static readonly List<QuakerLevels.Link> Stairs = new List<QuakerLevels.Link>();
 
     public static string[] Build(out bool[,] roof, out List<Prop> crates)
     {
@@ -83,6 +84,17 @@ public static class OutdoorMap
             placed++;
         }
 
+        // ---- stairs up to the roof inside every building (cells marked '=': no roof above them, bots do not walk there); each climbs 2 cells and ends on the roof slab
+        Stairs.Clear();
+        void Stair(int x, int z, int dx, int dz)
+        {
+            for (int i = 0; i < 2; i++) { g[z + dz * i, x + dx * i] = '='; rf[z + dz * i, x + dx * i] = false; }
+            Stairs.Add(new QuakerLevels.Link { x = x, z = z, dx = dx, dz = dz, len = 2 });
+        }
+        Stair(8, 19, 0, 1); Stair(W - 1 - 8, 19, 0, 1);       // the two headquarters (spawn halls)
+        Stair(26, 21, 0, 1);                                  // town hall
+        Stair(23, 8, 1, 0); Stair(23, 31, 1, 0);              // the flank buildings
+
         roof = rf;
         var rows = new string[H];
         for (int z = 0; z < H; z++) { var sb = new System.Text.StringBuilder(W); for (int x = 0; x < W; x++) sb.Append(g[z, x]); rows[z] = sb.ToString(); }
@@ -130,6 +142,7 @@ public partial class QuakerGame
         SlabCells(roofBlue, WallH + RoofLift, true, Mat(Color.white, QuakerTextures.Rough(64, 6, new Color(.13f, .20f, .42f))), .45f);
         SlabCells(roofGrey, WallH + RoofLift, true, Mat(Color.white, QuakerTextures.Rough(64, 7, new Color(.27f, .26f, .25f))), .45f);
 
+        foreach (var stl in OutdoorMap.Stairs) BuildLink(new RLink(stl), WallH + RoofLift);                // stairs from inside each building up to its roof
         // low crates: cover you can also jump onto
         crateList = data.crates;
         var crateMat = Mat(Color.white, QuakerTextures.Wood(7, new Color(.58f, .40f, .22f)));
@@ -186,5 +199,25 @@ public partial class QuakerGame
             if (t - rjT0 > 4f) { rjStage = 3; Debug.Log($"[Quaker] RJ: highest point y={rjMax:0.0} (roofs are at {WallH + RoofLift:0.0})"); Teleport(new Vector3(8f * Cell, WallH + RoofLift + 1.2f, 20f * Cell)); }
         }
         else if (rjStage == 3) { yaw = 90f; pitch = 10f; nextFire = t + 100f; }
+    }
+}
+
+// Test hook (-roofbot N): stands at the foot of roof stair N inside a building and walks up it; logs whether it reaches the roof.
+public partial class QuakerGame
+{
+    void RoofBotTick(PlayerState ps, ref float vz)
+    {
+        var L = OutdoorMap.Stairs[Mathf.Clamp(roofBot, 0, OutdoorMap.Stairs.Count - 1)]; var rl = new RLink(L);
+        float yawTo = Mathf.Atan2(rl.dir.x, rl.dir.z) * Mathf.Rad2Deg;
+        if (rbState == 0 && Time.time > 3f) { classMenu = false; Cursor.lockState = CursorLockMode.Locked; Teleport(rl.origin - rl.dir * 2f + Vector3.up * 1.1f); yaw = yawTo; pitch = 5; rbState = 1; rbT0 = Time.time; Debug.Log("[Quaker] roofbot start " + roofBot); }
+        else if (rbState == 1)
+        {
+            yaw = yawTo; vz = 1f;
+            if (Time.frameCount % 90 == 0) { string hit = "none"; if (Physics.SphereCast(ps.pos, .35f, rl.dir, out var hh, 3f, ~0, QueryTriggerInteraction.Ignore)) hit = hh.collider.name + " d=" + hh.distance.ToString("0.00") + " par=" + (hh.collider.transform.parent ? hh.collider.transform.parent.name : "-") + " bounds=" + hh.collider.bounds; Debug.Log($"[Quaker] rb pos={ps.pos} hit={hit} grounded={cc.isGrounded}"); }
+            if (ps.pos.y > WallH + RoofLift + .8f) { Debug.Log($"[Quaker] ROOF OK y={ps.pos.y:0.00}"); rbState = 2; rbT0 = Time.time; }
+            else if (Time.time - rbT0 > 20f) { Debug.Log($"[Quaker] ROOF FAIL y={ps.pos.y:0.00} pos={ps.pos}"); rbState = 3; }
+        }
+        else if (rbState == 2) { pitch = 30f; vz = 0; if (Time.time - rbT0 > 1.5f) Application.Quit(); }
+        else if (rbState == 3) Application.Quit();
     }
 }

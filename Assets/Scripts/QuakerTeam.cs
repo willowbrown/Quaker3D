@@ -26,7 +26,7 @@ public partial class QuakerGame
         new ClassDef { name = "Builder",    hp = 120, speed = 1.0f,  guns = new[] { 0, 1, 7 }, ammo = new[] { 150, 40, 1 }, armorTier = 0, blurb = "Chainsaw. Refills ammo of nearby teammates." },
         new ClassDef { name = "Healer",     hp = 110, speed = 1.05f, guns = new[] { 0, 4 },    ammo = new[] { 200, 300 }, armorTier = -1, blurb = "Heals nearby teammates. Plasma rifle." },
         new ClassDef { name = "Marksman",   hp = 80,  speed = 1.0f,  guns = new[] { 0, 5 },    ammo = new[] { 200, 30 },  armorTier = -1, blurb = "Railgun. Hold right mouse to zoom." },
-        new ClassDef { name = "Infiltrator", hp = 90, speed = 1.15f, guns = new[] { 0, 2 },    ammo = new[] { 150, 300 }, armorTier = -1, blurb = "Hold right mouse to turn invisible to the enemy." },
+        new ClassDef { name = "Infiltrator", hp = 90, speed = 1.15f, guns = new[] { 0, 2 },    ammo = new[] { 150, 300 }, armorTier = -1, blurb = "Press left Ctrl to turn invisible to the enemy (toggle)." },
     };
 
     // match state (host owns it, clients copy it from the snapshots)
@@ -38,7 +38,7 @@ public partial class QuakerGame
     GameObject[] flagObj = new GameObject[2];
     readonly List<Vector3>[] teamSpawns = { new List<Vector3>(), new List<Vector3>() };
     string eventText = ""; float eventUntil;
-    bool classMenu; int myNextCls = 1; float nextSupply; int airJumps; bool wantCloak;
+    bool classMenu; int myNextCls = 1; float nextSupply; int airJumps; bool wantCloak, cloakToggle;
     static int botClass = -1;
 
     public static string ModeName(GameMode m) => m == GameMode.Pvp ? "PvP Deathmatch" : m == GameMode.Team ? "Team Battle" : "Co-op";
@@ -290,7 +290,9 @@ public partial class QuakerGame
         var cl = Classes[Mathf.Clamp(ps.cls, 0, Classes.Length - 1)];
         speedMul = cl.speed;
         bool rmb = ps.alive && (bot || Cursor.lockState == CursorLockMode.Locked) && (Input.GetMouseButton(1) || QuakerPad.Held(PadAct.Zoom));
-        wantCloak = rmb && ps.cls == 8;
+        if (!bot && ps.cls == 8 && ps.alive && Cursor.lockState == CursorLockMode.Locked && Input.GetKeyDown(KeyCode.LeftControl)) cloakToggle = !cloakToggle;      // Left Ctrl switches the cloak on and off
+        if (bot || ps.cls != 8 || !ps.alive || ps.cloakE <= 0f) cloakToggle = false;
+        wantCloak = (rmb || cloakToggle) && ps.cls == 8;
         ps.cloakWant = wantCloak;
         if (wantCloak && ps.cloak) fire = false;
         var camc = cam ? cam.GetComponent<Camera>() : null;
@@ -351,7 +353,7 @@ public partial class QuakerGame
         GUI.color = Color.white;
         if (Time.time < eventUntil) { GUI.color = Color.yellow; GUI.Label(new Rect(cx - 450, 102 * sc, 900, 56 * sc), eventText, new GUIStyle(tag) { fontSize = Mathf.RoundToInt(24 * sc), alignment = TextAnchor.MiddleCenter, padding = new RectOffset(4, 4, 6, 6), wordWrap = true }); GUI.color = Color.white; }
         if (ps.hasFlag) { GUI.color = TeamColor(1 - ps.team); GUI.Label(new Rect(0, Screen.height * .66f, Screen.width, 64 * sc), "YOU HAVE THE ENEMY FLAG - run it back to your base!", new GUIStyle(tag) { fontSize = Mathf.RoundToInt(26 * sc), alignment = TextAnchor.MiddleCenter, padding = new RectOffset(4, 4, 8, 8) }); GUI.color = Color.white; }
-        if (ps.cls == 8) { GUI.color = ps.cloak ? Color.cyan : Color.white; GUI.Label(new Rect(20, Screen.height - 150 * sc, 300, 26), (ps.cloak ? "CLOAKED  " : "Cloak (right mouse)  ") + Mathf.CeilToInt(ps.cloakE) + "s", tag); GUI.color = Color.white; }
+        if (ps.cls == 8) { GUI.color = ps.cloak ? Color.cyan : Color.white; GUI.Label(new Rect(20, Screen.height - 150 * sc, 300, 26), (ps.cloak ? "CLOAKED  " : "Cloak (left Ctrl)  ") + Mathf.CeilToInt(ps.cloakE) + "s", tag); GUI.color = Color.white; }
         GUI.Label(new Rect(20, Screen.height - 128 * sc, 400, 26), "Class: " + Classes[Mathf.Clamp(ps.cls, 0, Classes.Length - 1)].name + "   [C] change class", tag);
     }
 

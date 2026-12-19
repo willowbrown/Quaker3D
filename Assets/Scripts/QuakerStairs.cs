@@ -47,13 +47,13 @@ public partial class QuakerGame
     }
 
     // A staircase (18 solid steps over two cells) or a ramp (one smooth slope over three cells), both rising UY.
-    void BuildLink(RLink rl)
+    void BuildLink(RLink rl, float rise = UY)
     {
         var go = new GameObject(rl.ramp ? "Ramp" : "Stairs"); go.transform.SetParent(levelRoot.transform);
         go.transform.position = rl.origin; go.transform.rotation = Quaternion.LookRotation(rl.dir, Vector3.up);
         float hw = Cell / 2, run = rl.run;
-        int steps = rl.ramp ? 1 : Mathf.RoundToInt(UY / .25f);
-        float tr = run / steps, rs = UY / steps;
+        int steps = rl.ramp ? 1 : Mathf.RoundToInt(rise / .25f);
+        float tr = run / steps, rs = rise / steps;
         var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
         void Q(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud)
         {
@@ -73,12 +73,12 @@ public partial class QuakerGame
             }
         else
         {
-            float len = Mathf.Sqrt(run * run + UY * UY);
-            Q(new Vector3(-hw, 0, 0), new Vector3(-hw, UY, run), new Vector3(hw, UY, run), new Vector3(hw, 0, 0), new Vector2(0, 0), new Vector2(0, len / Cell), new Vector2(1, len / Cell), new Vector2(1, 0));          // surface
-            Q(new Vector3(-hw, 0, 0), new Vector3(-hw, 0, run), new Vector3(-hw, UY, run), new Vector3(-hw, 0, 0), new Vector2(0, 0), new Vector2(run / Cell, 0), new Vector2(run / Cell, UY / Cell), new Vector2(0, 0));    // left wall (triangle)
-            Q(new Vector3(hw, 0, 0), new Vector3(hw, UY, run), new Vector3(hw, 0, run), new Vector3(hw, 0, 0), new Vector2(0, 0), new Vector2(run / Cell, UY / Cell), new Vector2(run / Cell, 0), new Vector2(0, 0));    // right wall (triangle)
+            float len = Mathf.Sqrt(run * run + rise * rise);
+            Q(new Vector3(-hw, 0, 0), new Vector3(-hw, rise, run), new Vector3(hw, rise, run), new Vector3(hw, 0, 0), new Vector2(0, 0), new Vector2(0, len / Cell), new Vector2(1, len / Cell), new Vector2(1, 0));          // surface
+            Q(new Vector3(-hw, 0, 0), new Vector3(-hw, 0, run), new Vector3(-hw, rise, run), new Vector3(-hw, 0, 0), new Vector2(0, 0), new Vector2(run / Cell, 0), new Vector2(run / Cell, rise / Cell), new Vector2(0, 0));    // left wall (triangle)
+            Q(new Vector3(hw, 0, 0), new Vector3(hw, rise, run), new Vector3(hw, 0, run), new Vector3(hw, 0, 0), new Vector2(0, 0), new Vector2(run / Cell, rise / Cell), new Vector2(run / Cell, 0), new Vector2(0, 0));    // right wall (triangle)
         }
-        Q(new Vector3(-hw, 0, run), new Vector3(hw, 0, run), new Vector3(hw, UY, run), new Vector3(-hw, UY, run), new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, UY / Cell), new Vector2(0, UY / Cell));      // back wall
+        Q(new Vector3(-hw, 0, run), new Vector3(hw, 0, run), new Vector3(hw, rise, run), new Vector3(-hw, rise, run), new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, rise / Cell), new Vector2(0, rise / Cell));      // back wall
         var mesh = new Mesh(); mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetTriangles(tri, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds();
         go.AddComponent<MeshFilter>().sharedMesh = mesh; go.AddComponent<MeshRenderer>().sharedMaterial = floorMat;
         // The whole stair body is a solid block of boxes (one per step): you cannot walk, jump or squeeze into it from any side.
@@ -86,17 +86,17 @@ public partial class QuakerGame
         int nb = rl.ramp ? 24 : steps;
         for (int i = 0; i < nb; i++)
         {
-            float bz0 = run * i / nb, bz1 = run * (i + 1) / nb, bh = UY * (i + 1) / nb;
+            float bz0 = run * i / nb, bz1 = run * (i + 1) / nb, bh = rise * (i + 1) / nb;
             var blk = go.AddComponent<BoxCollider>(); blk.size = new Vector3(Cell, bh, bz1 - bz0 + .02f); blk.center = new Vector3(0, bh / 2, (bz0 + bz1) / 2);
         }
 
         // smooth walking surface (for steps it follows the front edge of the treads) plus a flat patch at the top
-        float slope = UY / run, y0r = rl.ramp ? 0f : rs - .02f, tEnd = (UY - .02f - y0r) / slope;
+        float slope = rise / run, y0r = rl.ramp ? 0f : rs - .02f, tEnd = (rise - .02f - y0r) / slope;
         float ang = Mathf.Atan(slope) * Mathf.Rad2Deg, len2 = Mathf.Sqrt(tEnd * tEnd * (1 + slope * slope));
         var rp = new GameObject("WalkSurface"); rp.transform.SetParent(go.transform, false);
         rp.transform.localPosition = new Vector3(0, y0r + slope * tEnd / 2, tEnd / 2); rp.transform.localRotation = Quaternion.Euler(-ang, 0, 0);
         var bc = rp.AddComponent<BoxCollider>(); bc.size = new Vector3(Cell, .3f, len2); bc.center = new Vector3(0, -.15f, 0);
-        var top = new GameObject("TopPatch"); top.transform.SetParent(go.transform, false); top.transform.localPosition = new Vector3(0, UY - .15f, run - .1f);
+        var top = new GameObject("TopPatch"); top.transform.SetParent(go.transform, false); top.transform.localPosition = new Vector3(0, rise - .15f - (Mathf.Approximately(rise, UY) ? 0f : .3f), run - .1f);      // roof stairs: the patch sits a little lower so the last step up is small
         var bc2 = top.AddComponent<BoxCollider>(); bc2.size = new Vector3(Cell, .3f, 1.2f);
     }
 

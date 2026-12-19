@@ -253,7 +253,7 @@ public partial class QuakerGame
             w.Write((short)p.health); w.Write((short)p.kills); w.Write((short)p.deaths);
             w.Write((byte)((p.alive ? 1 : 0) | (Mathf.Clamp(p.stance, 0, 2) << 1))); w.Write(p.spawnSeq);      // bit 0 alive, bits 1-2 stance
             w.Write((byte)Mathf.Clamp(Mathf.CeilToInt(p.respawnAt - t), 0, 99));
-            w.Write((byte)((p.team & 1) | (Mathf.Clamp(p.cls, 0, 15) << 1) | (p.hasFlag ? 32 : 0) | (p.cloak ? 64 : 0) | (p.isBot ? 128 : 0)));
+            w.Write((byte)((p.team & 1) | (Mathf.Clamp(p.cls, 0, 15) << 1) | (p.hasFlag ? 32 : 0) | (p.Unseen ? 64 : 0) | (p.isBot ? 128 : 0)));
             w.Write(p.owned); for (int i = 0; i < Weapons.Count; i++) if (((p.owned >> i) & 1) != 0) w.Write((short)p.ammos[i]);      // only the weapons they own (keeps 18-player snapshots small)
             w.Write((short)p.armor); w.Write((sbyte)p.armorTier);
         }
@@ -362,7 +362,7 @@ public partial class QuakerGame
             }
             else if (mode == GameMode.Team && (p.avTeam != p.team || p.avCls != p.cls)) { Destroy(p.avatar.gameObject); p.avatar = null; continue; }      // changed team or class: rebuild next frame
             p.avatar.target = p.pos; p.avatar.yaw = p.yaw; p.avatar.stance = p.stance; if (p.avatar.rig) p.avatar.rig.aimPitch = p.pitch;
-            bool vis = p.alive && !(mode == GameMode.Team && p.cloak && players.TryGetValue(localId, out var me) && me.team != p.team);      // a cloaked enemy cannot be seen
+            bool vis = p.alive && !(p.Unseen && players.TryGetValue(localId, out var me) && (mode == GameMode.Pvp || (mode == GameMode.Team && me.team != p.team)));      // a cloaked or just-spawned enemy cannot be seen
             if (p.avatar.gameObject.activeSelf != vis) p.avatar.gameObject.SetActive(vis);
         }
     }

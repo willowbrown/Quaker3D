@@ -54,7 +54,7 @@ public partial class QuakerGame
         var def = Weapons.All[w];
         if (!p.alive || p.cloak || phase != Phase.Playing || ((p.owned >> w) & 1) == 0 || (p.ammos[w] <= 0 && def.kind != 4)) return;
         if (Time.time - p.lastFire < def.rate * 0.85f || dir.sqrMagnitude < 0.5f) return;
-        dir.Normalize(); p.lastFire = Time.time; if (def.kind != 4) p.ammos[w]--;
+        p.stealth = false; dir.Normalize(); p.lastFire = Time.time; if (def.kind != 4) p.ammos[w]--;
 
         Physics.SyncTransforms();
         Vector3 from = p.pos + Vector3.up * EyeY[Mathf.Clamp(p.stance, 0, 2)];      // shots leave from the eye: low when sitting or prone

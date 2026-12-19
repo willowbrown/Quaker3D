@@ -89,7 +89,7 @@ public partial class QuakerGame
             {
                 if (q.ghost || !q.alive || q.team == own) continue;
                 float d = (q.pos - p.pos).magnitude;
-                if (d > (p.cls == 7 ? 70f : 42f) || d >= bd || (q.cloak && d > 6f)) continue;
+                if (d > (p.cls == 7 ? 70f : 42f) || d >= bd || (q.Unseen && d > 6f)) continue;
                 if (!BotSees(eye, q)) continue;
                 best = q; bd = d;
             }

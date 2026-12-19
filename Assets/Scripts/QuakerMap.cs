@@ -112,9 +112,10 @@ public partial class QuakerGame
         {
             if (!o.alive || o.id == localId || PlayerFloor(o.pos) != f) continue;
             var s = ToScreen(o.pos); if (!box.Contains(s)) continue;
+            if (mode == GameMode.Pvp && o.Unseen) continue;
             if (mode == GameMode.Team)       // team colours: a white ring round your own side, a black ring round the other side (cloaked enemies stay hidden)
             {
-                bool foe = o.team != ps.team; if (foe && o.cloak) continue;
+                bool foe = o.team != ps.team; if (foe && o.Unseen) continue;
                 GUI.color = foe ? Color.black : Color.white; GUI.DrawTexture(new Rect(s.x - 7 * sc, s.y - 7 * sc, 14 * sc, 14 * sc), dotTex);
                 GUI.color = TeamColor(o.team); GUI.DrawTexture(new Rect(s.x - 5 * sc, s.y - 5 * sc, 10 * sc, 10 * sc), dotTex);
                 continue;

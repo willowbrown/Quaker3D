@@ -36,7 +36,8 @@ public class PlayerState
     public int stance;                          // 0 standing, 1 sitting, 2 lying prone (pos stays where the standing body would be)
     public Vector3 Body => pos + Vector3.down * (stance == 1 ? .35f : stance == 2 ? .65f : 0f);      // where the body really is, for aiming and blasts
     public int team, cls, nextCls = 1;          // Team Battle: 0 red / 1 blue, current class, class for the next respawn
-    public bool hasFlag, cloak, cloakWant; public float cloakE = 6f, acc; public int avTeam, avCls;
+    public bool hasFlag, cloak, cloakWant, stealth; public Vector3 stealthPos; public bool Unseen => cloak || stealth;      // stealth: unseen after a spawn until you move or fire
+    public float cloakE = 6f, acc; public int avTeam, avCls;
     public byte spawnSeq;
     public float respawnAt, lastFire, lastSeen, ignoreInputUntil;
     public int respawnIn;                       // client-side copy for the HUD
@@ -68,6 +69,7 @@ public partial class QuakerGame : MonoBehaviour
     bool bot;
     Material baseMat, wallMat, floorMat, ceilMat;
     readonly Dictionary<int, Material> solidCache = new(), glowCache = new();
+    int roofBot = -1; int rbState; float rbT0;
     bool autoClear, showcase, shotOnly, gore, goreDone, giveAll, autoFire, shotTaken, armorShow, pauseMenuTest, gunShow, fireShow, stairBot; float flameT; bool mapAll; int stairView = -1, sbState, closeIdx = -1, nzFrames; float sumMx; float sbStart; int menuShot = -1; int startArmor = -1; int startWeapon = -1; float autoClearAt, showcaseAt;
 
     string playerName = "Player", joinIp = "127.0.0.1";
@@ -118,6 +120,7 @@ public partial class QuakerGame : MonoBehaviour
             else if (s == "-class" && i + 1 < a.Length) int.TryParse(a[i + 1], out botClass);
             else if (s == "-tmtest") tmTest = true;
             else if (s == "-rjtest") rjTest = true;
+            else if (s == "-roofbot" && i + 1 < a.Length) int.TryParse(a[i + 1], out roofBot);
             else if (s == "-stancetest") stanceTest = true;
             else if (s == "-uniformtest") { stanceTest = true; uniformTest = true; }
             else if (s == "-nobots") noBots = true;
@@ -664,6 +667,7 @@ public partial class QuakerGame : MonoBehaviour
             }
         }
         if (stairsOn && (stairBot || stairView >= 0)) StairTestTick(ps, ref hx, ref vz, ref fire, ref mx, ref my);
+        if (roofBot >= 0 && outdoor) RoofBotTick(ps, ref vz);
         float classSpeed = 1f;
         if (mode == GameMode.Team && !ps.ghost) TeamLocalInput(ps, ref classSpeed, ref jump, ref fire);
         mx = Mathf.Clamp(mx, -4f, 4f); my = Mathf.Clamp(my, -4f, 4f);          // ignore wild spikes in mouse movement
@@ -716,6 +720,8 @@ public partial class QuakerGame : MonoBehaviour
         float t = Time.time;
         foreach (var p in players.Values)
             if (!p.alive && phase == Phase.Playing && t >= p.respawnAt) Respawn(p, true);
+        foreach (var p in players.Values)
+            if (p.stealth && (!p.alive || new Vector2(p.pos.x - p.stealthPos.x, p.pos.z - p.stealthPos.z).sqrMagnitude > .25f)) p.stealth = false;      // moving gives you away
 
         foreach (var pk in pickups)
         {
@@ -792,12 +798,12 @@ public partial class QuakerGame : MonoBehaviour
         {
             if (p.hasFlag) DropFlag(p);
             // a defeated player comes back at a random open spot on the map (far from the living), not at the home base; joining, a new round and a class change in base still use the base
-            p.pos = afterDeath && openCells.Count > 0 ? PickSpawn(p.id) : TeamSpawn(p); p.alive = true; p.spawnSeq++; ApplyClass(p);
+            p.pos = afterDeath && openCells.Count > 0 ? PickSpawn(p.id) : TeamSpawn(p); p.alive = true; p.spawnSeq++; ApplyClass(p); p.stealth = true; p.stealthPos = p.pos;
             p.ignoreInputUntil = Time.time + 0.5f;
             if (p.id == localId) Teleport(p.pos);
             return;
         }
-        p.pos = PickSpawn(p.id); p.health = 100; p.alive = true; p.spawnSeq++;
+        p.pos = PickSpawn(p.id); p.health = 100; p.alive = true; p.spawnSeq++; p.stealth = mode == GameMode.Pvp; p.stealthPos = p.pos;
         if (mode == GameMode.Pvp) { p.armor = 0; p.armorTier = -1; }
         else if (p.armorTier >= 0) p.armor = Mathf.Max(p.armor, Armors.All[p.armorTier].points / 2);      // co-op keeps the armor you found
         if (p.owned == 0 || mode == GameMode.Pvp) ResetLoadout(p);                   // co-op keeps the weapons you have found
