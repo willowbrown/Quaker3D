@@ -632,10 +632,12 @@ public partial class QuakerGame : MonoBehaviour
             if (menuShot >= 0 && Time.time > 2f && !shotTaken) { shotTaken = true; ScreenCapture.CaptureScreenshot("F:/source/repos/q3d_showcase.png"); }
             if (menuShot >= 0 && Time.time > 4f) Application.Quit();
             Time.timeScale = 1f;
+            QuakerEerie.Tick(false, 100, true, Vector3.zero);
             PumpNet(); ConnectTick(); return;
         }
         // single player really pauses while the menu is open (online games keep running)
         Time.timeScale = (role == NetRole.Offline && !bot && !showcase && !autoClear && QuakerCursor.lockState != CursorLockMode.Locked) ? 0f : 1f;
+        { bool eerie = role == NetRole.Offline && mode == GameMode.Coop && !bot && !showcase && players.ContainsKey(localId); var lp = eerie ? players[localId] : null; QuakerEerie.Tick(eerie, lp != null ? lp.health : 100, lp == null || lp.alive, cam ? cam.position : Vector3.zero); }
         if (pauseMenuTest && Time.time > 1.5f && QuakerCursor.lockState == CursorLockMode.Locked) { QuakerCursor.lockState = CursorLockMode.None; page = MenuPage.Main; }
         PumpNet();
         if (dsShot > 0 && Time.time > dsShot && !shotTaken) { shotTaken = true; ScreenCapture.CaptureScreenshot("F:/source/repos/q3d_ds.png"); }   // test hook: screenshot of the dedicated server window

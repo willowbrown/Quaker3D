@@ -44,7 +44,7 @@ public partial class QuakerGame
         if (page != MenuPage.Single) menuSaveRead = false;
         else if (!menuSaveRead) { menuSave = ReadSave(); menuSaveRead = true; }
         bool canSavePage = inGame && role == NetRole.Offline;
-        float w = 520, h = page == MenuPage.Multi ? 780 + Mathf.Max(0, Mathf.Min(lanView.Count, 5) - 1) * 36 : page == MenuPage.Options ? (optTab == 2 && QuakerPad.Present ? 700 : 470) : page == MenuPage.Single && menuSave != null ? 480 : inGame ? (canSavePage ? 510 : 440) : 380;
+        float w = 520, h = page == MenuPage.Multi ? 780 + Mathf.Max(0, Mathf.Min(lanView.Count, 5) - 1) * 36 : page == MenuPage.Options ? (optTab == 2 && QuakerPad.Present ? 700 : 510) : page == MenuPage.Single && menuSave != null ? 480 : inGame ? (canSavePage ? 510 : 440) : 380;
         h = Mathf.Min(h, Screen.height - 20);                                   // small windows: the Multiplayer page scrolls
         GUILayout.BeginArea(new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h), GUI.skin.box);
         GUILayout.Label("QUAKER 3D", big);
@@ -191,6 +191,7 @@ public partial class QuakerGame
             float m = SliderRow("Master volume", QuakerSettings.master, 0, 1, "{0:P0}");
             if (!Mathf.Approximately(m, QuakerSettings.master)) { QuakerSettings.master = m; AudioListener.volume = m; }
             QuakerSettings.effects = SliderRow("Effects volume", QuakerSettings.effects, 0, 1, "{0:P0}");
+            QuakerSettings.music = SliderRow("Music volume", QuakerSettings.music, 0, 1, "{0:P0}");
             GUILayout.Space(6);
             if (GUILayout.Button("Test sound", GUILayout.Height(36))) { Sfx.Play(Sfx.Shot0 + 1, cam ? cam.position : Vector3.zero); }
         }

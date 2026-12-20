@@ -4,7 +4,7 @@ using UnityEngine;
 // Player settings (saved between runs).
 public static class QuakerSettings
 {
-    public static float master = .8f, effects = 1f, fov = 80f, sens = 2.2f, aim = .5f;
+    public static float master = .8f, effects = 1f, music = .4f, fov = 80f, sens = 2.2f, aim = .5f;
     public static bool fullscreen, vsync;
     public static int quality = -1, resW, resH;
     static List<Vector2Int> resList;
@@ -26,7 +26,7 @@ public static class QuakerSettings
 
     public static void Load()
     {
-        master = PlayerPrefs.GetFloat("q_master", .8f); effects = PlayerPrefs.GetFloat("q_fx", 1f); fov = PlayerPrefs.GetFloat("q_fov", 80f); sens = PlayerPrefs.GetFloat("q_sens3", 2.2f); aim = PlayerPrefs.GetFloat("q_aim", .5f);
+        master = PlayerPrefs.GetFloat("q_master", .8f); effects = PlayerPrefs.GetFloat("q_fx", 1f); music = PlayerPrefs.GetFloat("q_music", .4f); fov = PlayerPrefs.GetFloat("q_fov", 80f); sens = PlayerPrefs.GetFloat("q_sens3", 2.2f); aim = PlayerPrefs.GetFloat("q_aim", .5f);
         vsync = PlayerPrefs.GetInt("q_vsync", 0) == 1; fullscreen = Screen.fullScreen;
         quality = QualitySettings.GetQualityLevel();
         AudioListener.volume = master;
@@ -50,7 +50,7 @@ public static class QuakerSettings
 
     public static void Save()
     {
-        PlayerPrefs.SetFloat("q_master", master); PlayerPrefs.SetFloat("q_fx", effects); PlayerPrefs.SetFloat("q_fov", fov); PlayerPrefs.SetFloat("q_sens3", sens); PlayerPrefs.SetFloat("q_aim", aim);
+        PlayerPrefs.SetFloat("q_master", master); PlayerPrefs.SetFloat("q_fx", effects); PlayerPrefs.SetFloat("q_music", music); PlayerPrefs.SetFloat("q_fov", fov); PlayerPrefs.SetFloat("q_sens3", sens); PlayerPrefs.SetFloat("q_aim", aim);
         PlayerPrefs.SetInt("q_vsync", vsync ? 1 : 0); PlayerPrefs.SetInt("q_quality", quality);
         if (resW > 0) { PlayerPrefs.SetInt("q_w", resW); PlayerPrefs.SetInt("q_h", resH); PlayerPrefs.SetInt("q_full", fullscreen ? 1 : 0); }
         PlayerPrefs.Save();
@@ -60,7 +60,7 @@ public static class QuakerSettings
 // Sound effects, synthesised in code (no audio files).
 public static class Sfx
 {
-    public const int Shot0 = 0, Explosion = 6, Hurt = 7, Death = 8, Pickup = 9, Flame = 10, Chainsaw = 11, Minigun = 12, Zap = 13, Count = 14;
+    public const int Shot0 = 0, Explosion = 6, Hurt = 7, Death = 8, Pickup = 9, Flame = 10, Chainsaw = 11, Minigun = 12, Zap = 13, Whisper = 14, Creak = 15, Chains = 16, Moan = 17, Scratch = 18, Thump = 19, Howl = 20, Heartbeat = 21, Count = 22;
     const int Rate = 22050;
     static AudioClip[] clips;
 
@@ -97,6 +97,7 @@ public static class Sfx
         var n12 = Noise(13, .9f); clips[12] = Gen("minigun", .08f, t => n12() * Mathf.Exp(-t * 55) * .85f + Sin(95, t) * Mathf.Exp(-t * 45) * .7f);
         var n13 = Noise(14, 1f); clips[13] = Gen("zap", .2f, t => n13() * Mathf.Exp(-t * 22) * .8f + Saw(310 + 120 * Mathf.Sin(t * 90f), t) * Mathf.Exp(-t * 11) * .45f + Sin(55, t) * Mathf.Exp(-t * 8) * .4f);
         clips[9] = Gen("pickup", .22f, t => (t < .11f ? Sin(660, t) : Sin(990, t)) * Mathf.Exp(-(t % .11f) * 18) * .5f);
+        QuakerEerie.Fill(clips);
     }
 
     public static void Play(int id, Vector3 pos, float vol = 1f)
