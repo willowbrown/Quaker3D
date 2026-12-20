@@ -14,6 +14,15 @@ Open the project in Unity and press Play (the level is built in code, no scene s
 | Tab | Scoreboard |
 | Esc | Pause menu |
 
+## Android (tablets and phones)
+Download `Quaker3D-android.apk` from the latest release, open it on the device and allow installs from that source (it is not on Google Play; the APK is signed with Unity's debug key). ARM64, Android 8.0 (API 26) or newer, landscape only.
+- **Touch controls:** drag on the left half for a floating move stick (pull past the ring to sprint), drag on the right to look. Buttons: Fire, Jump, Aim, previous/next weapon, Sit, Prone, Menu, Map, Score, and Class in Team Battle. The Android Back button opens the pause menu.
+- **Mouse and keyboard:** if one is connected the game uses it like the Windows version (mouse look and fire, WASD, Space, number keys). The touch buttons hide while you use it and return when you touch the screen.
+- **Multiplayer and dedicated server:** all modes work, including the **Dedicated Server** buttons on the Multiplayer page.
+- The game renders at most 800 px tall and the device scales it up, so the menus keep their size and it runs lighter.
+- Build: **Quaker > Build Android** (needs the Unity Android module) writes `Builds/Android/Quaker3D.apk`; set `QUAKER_ANDROID_X64=1` to try an x86_64 build. Touch input is `Assets/Scripts/QuakerTouch.cs`; `-touch` shows the controls on a desktop for layout checks.
+- Tested on one Android tablet and one older Android phone, plus the Android emulator. Sound, performance and Wi-Fi game discovery have not been measured.
+
 ## Campaign
 - **12 levels**, generated from a fixed seed per level (identical for every player), growing from 21x21 to 39x39 with a new colour theme each time. Levels 4, 8 and 12 are boss fights.
 - **Difficulty** (solo and co-op): Easy, Normal or Hard changes enemy health, speed, damage, count and pickups.
