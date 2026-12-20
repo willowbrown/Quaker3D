@@ -48,6 +48,7 @@ public static class QuakerPad
     // Once a frame, before anything reads the controller.
     public static void Tick()
     {
+        QuakerTouch.Poll();
         float t = Time.unscaledTime;
         if (t >= nextPoll)
         {
@@ -55,7 +56,7 @@ public static class QuakerPad
             foreach (var s in Input.GetJoystickNames()) if (!string.IsNullOrEmpty(s)) { Name = s; break; }
             Present = Name != "" || Fake; if (Fake && Name == "") Name = "Test controller";
         }
-        for (int a = 0; a < N; a++) { prev[a] = held[a]; held[a] = Present && Eval(a); }
+        for (int a = 0; a < N; a++) { prev[a] = held[a]; held[a] = (Present && Eval(a)) || QuakerTouch.Held((PadAct)a); }
         if (Listening >= 0) Capture();
     }
 

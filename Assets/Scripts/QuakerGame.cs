@@ -9,7 +9,17 @@ public static class QuakerBootstrap
 {
     // "Quit to menu" reloads the scene, which is empty and destroys the game object, so the game is rebuilt after every scene load.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-    static void Hook() { UnityEngine.SceneManagement.SceneManager.sceneLoaded += (scene, mode) => Init(); }
+    static void Hook()
+    {
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += (scene, mode) => Init();
+        foreach (var a in System.Environment.GetCommandLineArgs()) if (a == "-touch") QuakerTouch.On = true;      // show the tablet controls on a desktop (layout checks)
+#if UNITY_ANDROID
+        Application.targetFrameRate = 60; Screen.sleepTimeout = SleepTimeout.NeverSleep;
+        // draw at most 800 px tall and let the tablet scale it up: the menus keep their size and the game runs lighter
+        int h = Mathf.Min(Screen.height, 800);
+        if (h < Screen.height) Screen.SetResolution(Mathf.RoundToInt(Screen.width * (h / (float)Screen.height)), h, true);
+#endif
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Init()
@@ -180,13 +190,13 @@ public partial class QuakerGame : MonoBehaviour
     void StartWorld()
     {
         started = true;
-        Cursor.lockState = bot ? CursorLockMode.None : CursorLockMode.Locked;
+        QuakerCursor.lockState = bot ? CursorLockMode.None : CursorLockMode.Locked;
         LoadLevel(level);
         CreateLocalPlayer();
         if (mode == GameMode.Team && !dedicated)
         {
             if (botClass >= 0) { myNextCls = botClass; if (role == NetRole.Client) ChooseClass(botClass, 255); else if (players.TryGetValue(localId, out var bp)) bp.nextCls = botClass; }
-            else if (!bot) { classMenu = true; Cursor.lockState = CursorLockMode.None; }
+            else if (!bot) { classMenu = true; QuakerCursor.lockState = CursorLockMode.None; }
         }
     }
 
@@ -605,8 +615,9 @@ public partial class QuakerGame : MonoBehaviour
     // ---------------------------------------------------------------- local player
     void Update()
     {
+        QuakerTouch.Active = started && !bot && cc != null && QuakerCursor.lockState == CursorLockMode.Locked && !classMenu; QuakerTouch.TeamMode = mode == GameMode.Team;
         QuakerPad.Tick();
-        if (Cursor.lockState != CursorLockMode.Locked && Application.isFocused) QuakerPad.MenuCursor(Time.unscaledDeltaTime);
+        if (QuakerCursor.lockState != CursorLockMode.Locked && Application.isFocused) QuakerPad.MenuCursor(Time.unscaledDeltaTime);
         LanTick();
         if (Input.GetKeyDown(KeyCode.F11) || (Input.GetKeyDown(KeyCode.Return) && (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt))))
         {
@@ -624,8 +635,8 @@ public partial class QuakerGame : MonoBehaviour
             PumpNet(); ConnectTick(); return;
         }
         // single player really pauses while the menu is open (online games keep running)
-        Time.timeScale = (role == NetRole.Offline && !bot && !showcase && !autoClear && Cursor.lockState != CursorLockMode.Locked) ? 0f : 1f;
-        if (pauseMenuTest && Time.time > 1.5f && Cursor.lockState == CursorLockMode.Locked) { Cursor.lockState = CursorLockMode.None; page = MenuPage.Main; }
+        Time.timeScale = (role == NetRole.Offline && !bot && !showcase && !autoClear && QuakerCursor.lockState != CursorLockMode.Locked) ? 0f : 1f;
+        if (pauseMenuTest && Time.time > 1.5f && QuakerCursor.lockState == CursorLockMode.Locked) { QuakerCursor.lockState = CursorLockMode.None; page = MenuPage.Main; }
         PumpNet();
         if (dsShot > 0 && Time.time > dsShot && !shotTaken) { shotTaken = true; ScreenCapture.CaptureScreenshot("F:/source/repos/q3d_ds.png"); }   // test hook: screenshot of the dedicated server window
         if (dsShot > 0 && Time.time > dsShot + 2f) Application.Quit();
@@ -647,20 +658,25 @@ public partial class QuakerGame : MonoBehaviour
         flash = Mathf.Max(0, flash - Time.deltaTime * 6); hurt = Mathf.Max(0, hurt - Time.deltaTime * 2);
         if ((Input.GetKeyDown(KeyCode.Escape) || QuakerPad.Down(PadAct.Pause)) && !bot)
         {
-            if (classMenu) { classMenu = false; Cursor.lockState = CursorLockMode.Locked; }
-            else if (Cursor.lockState == CursorLockMode.Locked) { Cursor.lockState = CursorLockMode.None; page = MenuPage.Main; }   // pause: show the main menu
-            else if (page == MenuPage.Main) Cursor.lockState = CursorLockMode.Locked;                                          // Esc again: resume
+            if (classMenu) { classMenu = false; QuakerCursor.lockState = CursorLockMode.Locked; }
+            else if (QuakerCursor.lockState == CursorLockMode.Locked) { QuakerCursor.lockState = CursorLockMode.None; page = MenuPage.Main; }   // pause: show the main menu
+            else if (page == MenuPage.Main) QuakerCursor.lockState = CursorLockMode.Locked;                                          // Esc again: resume
             else page = MenuPage.Main;                                                                                         // Esc in a sub-page: back
         }
 
         float mx = 0, my = 0, hx = 0, vz = 0; bool sprint = false, jump = false, fire = false;
-        if (ps.alive && (bot || Cursor.lockState == CursorLockMode.Locked))
+        if (ps.alive && (bot || QuakerCursor.lockState == CursorLockMode.Locked))
         {
-            mx = Input.GetAxis("Mouse X"); my = Input.GetAxis("Mouse Y");
+            if (!QuakerTouch.On) { mx = Input.GetAxis("Mouse X"); my = Input.GetAxis("Mouse Y"); }
             hx = Input.GetAxisRaw("Horizontal"); vz = Input.GetAxisRaw("Vertical");
             sprint = Input.GetKey(KeyCode.LeftShift); jump = Input.GetKeyDown(KeyCode.Space);
-            fire = Input.GetMouseButton(0);
+            fire = Input.GetMouseButton(0) && !QuakerTouch.On;
             if (bot) { mx = 45f * Time.deltaTime / Mathf.Max(.01f, QuakerSettings.sens); my = 0; hx = 0; vz = 1; fire = true; jump = false; }
+            if (!bot && QuakerTouch.On)
+            {
+                var tm = QuakerTouch.Move; hx = Mathf.Clamp(hx + tm.x, -1f, 1f); vz = Mathf.Clamp(vz + tm.y, -1f, 1f);
+                sprint |= QuakerTouch.Sprint; jump |= QuakerPad.Down(PadAct.Jump); fire |= QuakerPad.Held(PadAct.Fire);
+            }
             if (!bot && QuakerPad.Present)
             {
                 var pm = QuakerPad.Move(); hx = Mathf.Clamp(hx + pm.x, -1f, 1f); vz = Mathf.Clamp(vz + pm.y, -1f, 1f);
@@ -675,7 +691,8 @@ public partial class QuakerGame : MonoBehaviour
         mx = Mathf.Clamp(mx, -4f, 4f); my = Mathf.Clamp(my, -4f, 4f);          // ignore wild spikes in mouse movement
         yaw += mx * QuakerSettings.sens;
         pitch = Mathf.Clamp(pitch - my * QuakerSettings.sens, -85, 85);
-        if (!bot && QuakerPad.Present && ps.alive && Cursor.lockState == CursorLockMode.Locked) { var pl = QuakerPad.Look(Time.deltaTime); yaw += pl.x; pitch = Mathf.Clamp(pitch + pl.y, -85, 85); }
+        if (!bot && QuakerPad.Present && ps.alive && QuakerCursor.lockState == CursorLockMode.Locked) { var pl = QuakerPad.Look(Time.deltaTime); yaw += pl.x; pitch = Mathf.Clamp(pitch + pl.y, -85, 85); }
+        if (!bot && QuakerTouch.On && ps.alive && QuakerCursor.lockState == CursorLockMode.Locked) { var tl = QuakerTouch.TakeLook(); yaw += tl.x; pitch = Mathf.Clamp(pitch + tl.y, -85, 85); }
         cc.transform.rotation = Quaternion.Euler(0, yaw, 0);
         cam.localRotation = Quaternion.Euler(pitch, 0, 0);
         StanceTick(ps, ref jump, ref sprint, out float stanceMul);

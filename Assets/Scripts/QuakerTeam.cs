@@ -286,11 +286,11 @@ public partial class QuakerGame
         if (tmTest) TeamTestTick(ps);
         if (rjTest) RjTestTick(ps);
         if (stanceTest) StanceTestTick(ps);
-        if ((Input.GetKeyDown(KeyCode.C) || QuakerPad.Down(PadAct.ClassMenu)) && ps != null && Cursor.lockState == CursorLockMode.Locked) { classMenu = true; Cursor.lockState = CursorLockMode.None; }
+        if ((Input.GetKeyDown(KeyCode.C) || QuakerPad.Down(PadAct.ClassMenu)) && ps != null && QuakerCursor.lockState == CursorLockMode.Locked) { classMenu = true; QuakerCursor.lockState = CursorLockMode.None; }
         var cl = Classes[Mathf.Clamp(ps.cls, 0, Classes.Length - 1)];
         speedMul = cl.speed;
-        bool rmb = ps.alive && (bot || Cursor.lockState == CursorLockMode.Locked) && (Input.GetMouseButton(1) || QuakerPad.Held(PadAct.Zoom));
-        if (!bot && ps.cls == 8 && ps.alive && Cursor.lockState == CursorLockMode.Locked && Input.GetKeyDown(KeyCode.LeftControl)) cloakToggle = !cloakToggle;      // Left Ctrl switches the cloak on and off
+        bool rmb = ps.alive && (bot || QuakerCursor.lockState == CursorLockMode.Locked) && (Input.GetMouseButton(1) || QuakerPad.Held(PadAct.Zoom));
+        if (!bot && ps.cls == 8 && ps.alive && QuakerCursor.lockState == CursorLockMode.Locked && Input.GetKeyDown(KeyCode.LeftControl)) cloakToggle = !cloakToggle;      // Left Ctrl switches the cloak on and off
         if (bot || ps.cls != 8 || !ps.alive || ps.cloakE <= 0f) cloakToggle = false;
         wantCloak = (rmb || cloakToggle) && ps.cls == 8;
         ps.cloakWant = wantCloak;
@@ -318,7 +318,7 @@ public partial class QuakerGame
                 GUI.color = i == myNextCls ? new Color(1f, .9f, .4f) : Color.white;
                 bool botHeld = false; foreach (var q in players.Values) if (q.isBot && q.team == ps.team && q.cls == i) botHeld = true;
                 if (GUILayout.Button($"<b><size=20>{c.name}</size></b>{(botHeld ? "   <color=#e8a030>(bot - take over)</color>" : "")}\n{c.hp} health, speed {c.speed:0.00}x\n{guns}\n{c.blurb}", cell, GUILayout.Height(120)))
-                { ChooseClass(i, 255); classMenu = false; Cursor.lockState = CursorLockMode.Locked; }
+                { ChooseClass(i, 255); classMenu = false; QuakerCursor.lockState = CursorLockMode.Locked; }
                 GUI.color = Color.white;
             }
             GUILayout.EndHorizontal();
@@ -328,7 +328,7 @@ public partial class QuakerGame
         GUI.enabled = CountTeam(other) < CountTeam(ps.team);
         if (GUILayout.Button($"Switch to {TeamNames[other]}  ({CountTeam(0)} red, {CountTeam(1)} blue)", menuBtn, GUILayout.Height(40))) { ChooseClass(myNextCls, other); }
         GUI.enabled = true;
-        if (GUILayout.Button("Close", menuBtn, GUILayout.Height(40))) { classMenu = false; Cursor.lockState = CursorLockMode.Locked; }
+        if (GUILayout.Button("Close", menuBtn, GUILayout.Height(40))) { classMenu = false; QuakerCursor.lockState = CursorLockMode.Locked; }
         GUILayout.EndHorizontal();
         GUILayout.Label("A new class starts when you next respawn (at once if you are in your own base).  [C] opens this menu.", center);
         GUILayout.EndArea();

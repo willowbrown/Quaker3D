@@ -38,7 +38,7 @@ public partial class QuakerGame
     void StanceTick(PlayerState ps, ref bool jump, ref bool sprint, out float speedMul)
     {
         int want = stance;
-        bool live = ps.alive && !bot && !classMenu && Cursor.lockState == CursorLockMode.Locked;
+        bool live = ps.alive && !bot && !classMenu && QuakerCursor.lockState == CursorLockMode.Locked;
         if (live)
         {
             if (Input.GetKeyDown(KeyCode.Z) || QuakerPad.Down(PadAct.Sit)) want = stance == 1 ? 0 : 1;
@@ -62,7 +62,7 @@ public partial class QuakerGame
         float t = Time.time;
         if (stStage == 0 && t > 4f)
         {
-            stStage = 1; classMenu = false; Cursor.lockState = CursorLockMode.Locked; var at = new Vector3(15.5f * Cell, 1.1f, 20.5f * Cell); Teleport(at); yaw = 0; pitch = 10f;
+            stStage = 1; classMenu = false; QuakerCursor.lockState = CursorLockMode.Locked; var at = new Vector3(15.5f * Cell, 1.1f, 20.5f * Cell); Teleport(at); yaw = 0; pitch = 10f;
             if (uniformTest)
             {
                 int tm = ps.team == 0 ? 1 : 0, n = 0;     // one soldier of each class, in a row, facing you

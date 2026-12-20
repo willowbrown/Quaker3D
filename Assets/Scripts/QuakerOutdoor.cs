@@ -209,7 +209,7 @@ public partial class QuakerGame
     {
         var L = OutdoorMap.Stairs[Mathf.Clamp(roofBot, 0, OutdoorMap.Stairs.Count - 1)]; var rl = new RLink(L);
         float yawTo = Mathf.Atan2(rl.dir.x, rl.dir.z) * Mathf.Rad2Deg;
-        if (rbState == 0 && Time.time > 3f) { classMenu = false; Cursor.lockState = CursorLockMode.Locked; Teleport(rl.origin - rl.dir * 2f + Vector3.up * 1.1f); yaw = yawTo; pitch = 5; rbState = 1; rbT0 = Time.time; Debug.Log("[Quaker] roofbot start " + roofBot); }
+        if (rbState == 0 && Time.time > 3f) { classMenu = false; QuakerCursor.lockState = CursorLockMode.Locked; Teleport(rl.origin - rl.dir * 2f + Vector3.up * 1.1f); yaw = yawTo; pitch = 5; rbState = 1; rbT0 = Time.time; Debug.Log("[Quaker] roofbot start " + roofBot); }
         else if (rbState == 1)
         {
             yaw = yawTo; vz = 1f;

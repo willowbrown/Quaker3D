@@ -21,6 +21,7 @@ public partial class QuakerGame
     {
         EnsureStyles();
         if (!started) DrawMenu(); else { DrawHud(); }
+        QuakerTouch.Draw();
         if (Time.unscaledTime < saveMsgUntil)
         {
             var st = new GUIStyle(big) { fontSize = 30 };
@@ -56,7 +57,7 @@ public partial class QuakerGame
                 if (inGame)
                 {
                     GUILayout.Label(role == NetRole.Offline ? "GAME PAUSED" : "GAME IN PROGRESS", center);
-                    if (GUILayout.Button("Resume Game", menuBtn, GUILayout.Height(52))) Cursor.lockState = CursorLockMode.Locked;
+                    if (GUILayout.Button("Resume Game", menuBtn, GUILayout.Height(52))) QuakerCursor.lockState = CursorLockMode.Locked;
                     if (canSavePage)
                     {
                         GUI.enabled = CanSave;
@@ -297,7 +298,8 @@ public partial class QuakerGame
         string lvl = (outdoor ? "" : $"LEVEL {level + 1}/{QuakerLevels.Count}  ") + QuakerLevels.Names[level] + (mode == GameMode.Coop ? $"  [{difficulty}]" : "");
         GUI.Label(new Rect(Screen.width - 760, 10, 740, 40), lvl, new GUIStyle(small) { alignment = TextAnchor.UpperRight, fontSize = 22 });
         string info = role == NetRole.Host ? hostInfo : role == NetRole.Client ? "Connected  |  " + players.Count + " players" : "Solo";
-        if (mode == GameMode.Team) GUI.Label(new Rect(20, 46, 300, 60), "Team Battle\n[C] class  [Tab] scores  [Esc] menu", GUI.skin.label);      // short, so it stays clear of the team scores
+        if (QuakerTouch.On) GUI.Label(new Rect(20, 46, 600, 30), info, GUI.skin.label);
+        else if (mode == GameMode.Team) GUI.Label(new Rect(20, 46, 300, 60), "Team Battle\n[C] class  [Tab] scores  [Esc] menu", GUI.skin.label);      // short, so it stays clear of the team scores
         else GUI.Label(new Rect(20, 46, 900, 30), info + "   [1-9, 0 / wheel] weapons   [M] map   [Tab] scoreboard   [Esc] menu", GUI.skin.label);
 
         // name tags
@@ -326,13 +328,13 @@ public partial class QuakerGame
 
         if (Input.GetKey(KeyCode.Tab) || QuakerPad.Held(PadAct.Scoreboard)) { if (mode == GameMode.Team) DrawTeamScoreboard(); else DrawScoreboard(); }
 
-        if (!bot && Cursor.lockState != CursorLockMode.Locked) { if (classMenu) DrawClassMenu(); else DrawMenu(); }
+        if (!bot && QuakerCursor.lockState != CursorLockMode.Locked) { if (classMenu) DrawClassMenu(); else DrawMenu(); }
     }
 
     // Dedicated server: a plain status window, no player of its own.
     void DrawServerPanel()
     {
-        Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
+        QuakerCursor.lockState = CursorLockMode.None; Cursor.visible = true;
         if (menuBtn == null) menuBtn = new GUIStyle(GUI.skin.button) { fontSize = 22 };
         GUI.color = new Color(0, 0, 0, .85f); GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture); GUI.color = Color.white;
         float w = Mathf.Min(640, Screen.width - 20);

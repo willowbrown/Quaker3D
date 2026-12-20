@@ -41,6 +41,9 @@ public static class QuakerSettings
 
     public static void ApplyResolution()
     {
+#if UNITY_ANDROID
+        return;                                       // the tablet build picks its own render size at start
+#endif
         if (resW <= 0) { resW = Screen.width; resH = Screen.height; }
         Screen.SetResolution(resW, resH, fullscreen ? FullScreenMode.ExclusiveFullScreen : FullScreenMode.Windowed);
     }

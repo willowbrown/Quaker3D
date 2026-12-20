@@ -72,6 +72,33 @@ public static class QuakerBuild
         if (Application.isBatchMode && report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
     }
 
+    // Android tablets: a debug-signed APK (set QUAKER_ANDROID_X64=1 to add an x86_64 build for the emulator).
+    [MenuItem("Quaker/Build Android")]
+    public static void BuildAndroid()
+    {
+        EnsureShaders();
+        Directory.CreateDirectory("Builds/Android");
+        PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "net.wilbrown.quaker3d");
+        PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+        bool x64 = System.Environment.GetEnvironmentVariable("QUAKER_ANDROID_X64") == "1";
+        PlayerSettings.Android.targetArchitectures = x64 ? (AndroidArchitecture.ARM64 | AndroidArchitecture.X86_64) : AndroidArchitecture.ARM64;
+        PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+        PlayerSettings.allowedAutorotateToPortrait = false; PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+        PlayerSettings.allowedAutorotateToLandscapeLeft = true; PlayerSettings.allowedAutorotateToLandscapeRight = true;
+        PlayerSettings.Android.bundleVersionCode = 1;
+        EditorUserBuildSettings.buildAppBundle = false;
+        EditorUserBuildSettings.development = false;
+        var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+        {
+            scenes = new[] { ScenePath },
+            locationPathName = x64 ? "Builds/Android/Quaker3D-emu.apk" : "Builds/Android/Quaker3D.apk",
+            target = BuildTarget.Android,
+            options = BuildOptions.None
+        });
+        Debug.Log("Android build result: " + report.summary.result + " errors=" + report.summary.totalErrors + " size=" + report.summary.totalSize);
+        if (Application.isBatchMode && report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
+    }
+
     [MenuItem("Quaker/Build Windows")]
     public static void BuildWindows()
     {
