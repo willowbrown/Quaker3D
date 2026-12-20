@@ -667,10 +667,10 @@ public partial class QuakerGame : MonoBehaviour
         float mx = 0, my = 0, hx = 0, vz = 0; bool sprint = false, jump = false, fire = false;
         if (ps.alive && (bot || QuakerCursor.lockState == CursorLockMode.Locked))
         {
-            if (!QuakerTouch.On) { mx = Input.GetAxis("Mouse X"); my = Input.GetAxis("Mouse Y"); }
+            if (!QuakerTouch.TouchOnly) { mx = Input.GetAxis("Mouse X"); my = Input.GetAxis("Mouse Y"); }
             hx = Input.GetAxisRaw("Horizontal"); vz = Input.GetAxisRaw("Vertical");
             sprint = Input.GetKey(KeyCode.LeftShift); jump = Input.GetKeyDown(KeyCode.Space);
-            fire = Input.GetMouseButton(0) && !QuakerTouch.On;
+            fire = Input.GetMouseButton(0) && !QuakerTouch.TouchOnly;
             if (bot) { mx = 45f * Time.deltaTime / Mathf.Max(.01f, QuakerSettings.sens); my = 0; hx = 0; vz = 1; fire = true; jump = false; }
             if (!bot && QuakerTouch.On)
             {

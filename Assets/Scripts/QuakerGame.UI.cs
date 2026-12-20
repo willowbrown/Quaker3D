@@ -298,7 +298,7 @@ public partial class QuakerGame
         string lvl = (outdoor ? "" : $"LEVEL {level + 1}/{QuakerLevels.Count}  ") + QuakerLevels.Names[level] + (mode == GameMode.Coop ? $"  [{difficulty}]" : "");
         GUI.Label(new Rect(Screen.width - 760, 10, 740, 40), lvl, new GUIStyle(small) { alignment = TextAnchor.UpperRight, fontSize = 22 });
         string info = role == NetRole.Host ? hostInfo : role == NetRole.Client ? "Connected  |  " + players.Count + " players" : "Solo";
-        if (QuakerTouch.On) GUI.Label(new Rect(20, 46, 600, 30), info, GUI.skin.label);
+        if (QuakerTouch.TouchOnly) GUI.Label(new Rect(20, 46, 600, 30), info, GUI.skin.label);
         else if (mode == GameMode.Team) GUI.Label(new Rect(20, 46, 300, 60), "Team Battle\n[C] class  [Tab] scores  [Esc] menu", GUI.skin.label);      // short, so it stays clear of the team scores
         else GUI.Label(new Rect(20, 46, 900, 30), info + "   [1-9, 0 / wheel] weapons   [M] map   [Tab] scoreboard   [Esc] menu", GUI.skin.label);
 

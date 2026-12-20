@@ -6,6 +6,9 @@ using UnityEngine;
 public static class QuakerTouch
 {
     public static bool On = Application.isMobilePlatform;      // `-touch` on a desktop shows the controls too (mouse only, for layout checks)
+    public static bool Hid;                                     // a mouse or keyboard was used since the last touch: hide the touch controls, read the mouse like on Windows
+    public static bool TouchOnly => On && !Hid;
+    static float hidAt;
     public static bool Active;                                  // the game sets this each frame: in a level, not in a menu
     public static bool TeamMode;                                // shows the class button
     public static Vector2 Move;                                 // -1..1, x right, y forward
@@ -46,6 +49,15 @@ public static class QuakerTouch
     public static void Poll()
     {
         if (!On) return;
+        if (Input.touchCount > 0) Hid = false;
+        else if (Active || Time.unscaledTime - hidAt > .5f)
+        {
+            bool kb = Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.LeftShift)
+                || Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.DownArrow) || Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.RightArrow);
+            bool ms = Mathf.Abs(Input.GetAxisRaw("Mouse X")) + Mathf.Abs(Input.GetAxisRaw("Mouse Y")) > .001f || Input.GetMouseButton(0) || Input.GetMouseButton(1) || Input.mouseScrollDelta.y != 0;
+            if (kb || ms) { Hid = true; hidAt = Time.unscaledTime; }
+        }
+        if (Hid && Active && Cursor.lockState != CursorLockMode.Locked) Cursor.lockState = CursorLockMode.Locked;      // pointer capture is what gives a mouse its movement
         Layout();
         System.Array.Clear(held, 0, held.Length);
         if (!Active) { stickFinger = lookFinger = -1; Move = Vector2.zero; Sprint = false; for (int i = 0; i < btns.Length; i++) btns[i].finger = -1; lookAccum = Vector2.zero; return; }
@@ -128,7 +140,7 @@ public static class QuakerTouch
     static GUIStyle lab; static int labSize;
     public static void Draw()
     {
-        if (!On || !Active) return;
+        if (!On || !Active || Hid) return;
         Layout(); MakeTextures();
         float s = Screen.height / 800f;
         int fs = Mathf.RoundToInt(15 * s);
@@ -167,6 +179,6 @@ public static class QuakerCursor
     public static CursorLockMode lockState
     {
         get { return QuakerTouch.On ? mine : Cursor.lockState; }
-        set { mine = value; if (!QuakerTouch.On) Cursor.lockState = value; }
+        set { mine = value; Cursor.lockState = value; }
     }
 }
