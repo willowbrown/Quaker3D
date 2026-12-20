@@ -50,28 +50,6 @@ public static class QuakerBuild
         so.ApplyModifiedPropertiesWithoutUndo(); AssetDatabase.SaveAssets();
     }
 
-    // macOS: one app that runs on both Apple Silicon and Intel Macs.
-    [MenuItem("Quaker/Build Mac")]
-    public static void BuildMac()
-    {
-        EnsureShaders();
-        Directory.CreateDirectory("Builds/Mac");
-        UnityEditor.OSXStandalone.UserBuildSettings.architecture = UnityEditor.Build.OSArchitecture.x64ARM64;
-        PlayerSettings.defaultScreenWidth = 1280;
-        PlayerSettings.defaultScreenHeight = 720;
-        PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
-        PlayerSettings.resizableWindow = true;
-        var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
-        {
-            scenes = new[] { ScenePath },
-            locationPathName = "Builds/Mac/Quaker3D.app",
-            target = BuildTarget.StandaloneOSX,
-            options = BuildOptions.None
-        });
-        Debug.Log("Mac build result: " + report.summary.result + " errors=" + report.summary.totalErrors + " size=" + report.summary.totalSize);
-        if (Application.isBatchMode && report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
-    }
-
     // Android tablets: a debug-signed APK (set QUAKER_ANDROID_X64=1 to add an x86_64 build for the emulator).
     [MenuItem("Quaker/Build Android")]
     public static void BuildAndroid()
