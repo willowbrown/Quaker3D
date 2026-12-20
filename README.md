@@ -1,6 +1,6 @@
 # Quaker 3D
 
-A tiny Quake-style 3D arena shooter built in Unity 6 (6000.6.12f1). Solo, co-op and PvP deathmatch over UDP, up to 8 players.
+A tiny Quake-style 3D arena shooter built in Unity 6 (6000.6.12f1). Solo, co-op and PvP deathmatch over UDP for up to 8 players, plus Red vs Blue Team Battle for up to 18.
 
 ## Play
 Open the project in Unity and press Play (the level is built in code, no scene setup needed), or build with **Quaker > Build Windows**.
@@ -34,12 +34,31 @@ Ten weapons, with plenty of ammo: Pistol, Shotgun, Machine Gun, Rocket Launcher 
 ## Armor
 Six armors, each better than the last: Leather Vest, Kevlar Vest, Combat Armor, Plate Armor, Power Armor and Titan Armor. Armor soaks up a share of every hit before your health does. A better armor replaces the one you wear.
 
+## Team Battle
+Red against Blue, capture the enemy flag. Up to **18 players**, on the outdoor **Open Field** (level 25) or on the dungeon levels. The host picks the settings on the Multiplayer page: captures to win (1, 3, 5 or 10), time limit (none, 5, 10 or 20 minutes), friendly fire, the map, and **bots** that fill empty classes. Players can take over a class a bot is playing.
+- **Flags:** pick up the enemy flag and carry it to your own base to score, but only while your own flag is at home. A carrier who dies drops the flag; a teammate touching your dropped flag sends it home, and it also returns by itself after a while. A capture also gives the carrier 3 kills.
+- **Nine classes**, chosen on the class menu (press **C**; you change class on your next respawn, or switch team there):
+
+| Class | HP | Speed | Weapons and special |
+|---|---|---|---|
+| Runner | 85 | 1.35 | Pistol, shotgun. Double jump. |
+| Trooper | 125 | 0.95 | Pistol, shotgun, rocket launcher. Kevlar vest. |
+| Burner | 110 | 1.05 | Pistol, flamethrower. |
+| Bomber | 110 | 1.0 | Pistol, rockets with a bigger blast. |
+| Tank | 220 | 0.7 | Pistol, shotgun, minigun. Combat armor. |
+| Builder | 120 | 1.0 | Pistol, shotgun, chainsaw. Leather vest. Refills ammo of nearby teammates. |
+| Healer | 110 | 1.05 | Pistol, plasma rifle. Heals nearby teammates. |
+| Marksman | 80 | 1.0 | Pistol, railgun. Hold right mouse to zoom. |
+| Infiltrator | 90 | 1.15 | Pistol, machine gun. Left Ctrl turns you invisible to the enemy (toggle). |
+
+Host with **Host Team Battle** or a dedicated server (`-host team` or `-dedicated team`; `-nobots` turns the bots off). On Android the **Class** button opens the class menu.
+
 ## Menu and options
 Single Player, Multiplayer, Options (sound and video) and Quit. Press Esc in game to pause and open the menu (single player freezes; online games keep running).
 
 ## Multiplayer
-- **Host Co-op**: everyone fights the same enemies. **Host PvP**: deathmatch, first to 10 frags.
+- **Host Co-op**: everyone fights the same enemies. **Host PvP**: deathmatch, first to 10 frags. **Host Team Battle**: see above.
 - Join with the host's IP. The host must allow UDP port **7777** (forward it on the router for internet play, or use a VPN such as Tailscale).
 - The host is authoritative (enemies, shots, health, score); clients report their own movement.
-- Command-line: `-host coop|pvp`, `-join <ip[:port]>`, `-solo`, `-name <name>`, `-difficulty easy|normal|hard`, `-level <1-25>`, `-bot`. Test-only: `-autoclear`, `-shot`, `-showcase`, `-gore`, `-giveall`, `-weapon <0-9>`, `-autofire`, `-armor <0-5>`, `-armors`, `-menupage <0-3>`, `-opttab <0-1>`, `-pausemenu`.
+- Command-line: `-host coop|pvp|team`, `-join <ip[:port]>`, `-solo`, `-name <name>`, `-difficulty easy|normal|hard`, `-level <1-25>`, `-bot`. Test-only: `-autoclear`, `-shot`, `-showcase`, `-gore`, `-giveall`, `-weapon <0-9>`, `-autofire`, `-armor <0-5>`, `-armors`, `-menupage <0-3>`, `-opttab <0-1>`, `-pausemenu`.
 
