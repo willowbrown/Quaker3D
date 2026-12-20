@@ -10,7 +10,7 @@ Open the project in Unity and press Play (the level is built in code, no scene s
 | WASD / Mouse | Move / look |
 | Space / Shift | Jump / sprint |
 | Left click | Fire |
-| 1-6 / mouse wheel | Choose weapon |
+| 1-9, 0 / mouse wheel | Choose weapon |
 | Tab | Scoreboard |
 | Esc | Pause menu |
 
@@ -24,12 +24,12 @@ Download `Quaker3D-android.apk` from the latest release, open it on the device a
 - Tested on one Android tablet and one older Android phone, plus the Android emulator. Sound, performance and Wi-Fi game discovery have not been measured.
 
 ## Campaign
-- **12 levels**, generated from a fixed seed per level (identical for every player), growing from 21x21 to 39x39 with a new colour theme each time. Levels 4, 8 and 12 are boss fights.
+- **24 levels**, generated from a fixed seed per level (identical for every player), growing from 21x21 to 47x47 cells with a new colour theme each time. Levels 4, 8, 12, 16 and 20 are boss fights and level 24 is the final boss. Some levels have an upper floor reached by stairs. Level 25 is the outdoor Open Field used by Team Battle.
 - **Difficulty** (solo and co-op): Easy, Normal or Hard changes enemy health, speed, damage, count and pickups.
 - **Creatures** are built from real 3D parts and animated: horned grunts, spiked hounds, one-eyed floaters, a boss demon, and soldier models for other players.
 
 ## Weapons
-Six weapons, each stronger than the last, with plenty of ammo: Pistol, Shotgun, Machine Gun, Rocket Launcher (splash damage), Plasma Rifle and Railgun (pierces everything). The shotgun is lying in level 1 and a new weapon turns up every two levels; weapons you find are kept in co-op. In PvP they are all on the map. Shots leave from the end of the barrel.
+Ten weapons, with plenty of ammo: Pistol, Shotgun, Machine Gun, Rocket Launcher (splash damage), Plasma Rifle, Railgun (pierces everything), Flamethrower, Chainsaw (melee, no ammo), Minigun and Lightning Gun (chain lightning). The shotgun is lying in level 1 and the rest turn up as you go: machine gun in level 3, rocket launcher and flamethrower in 5, minigun in 6, plasma rifle in 7, lightning gun in 8 and railgun in 9; the chainsaw is on every map. Weapons you find are kept in co-op. In PvP they are all on the map. Shots leave from the end of the barrel.
 
 ## Armor
 Six armors, each better than the last: Leather Vest, Kevlar Vest, Combat Armor, Plate Armor, Power Armor and Titan Armor. Armor soaks up a share of every hit before your health does. A better armor replaces the one you wear.
@@ -41,5 +41,5 @@ Single Player, Multiplayer, Options (sound and video) and Quit. Press Esc in gam
 - **Host Co-op**: everyone fights the same enemies. **Host PvP**: deathmatch, first to 10 frags.
 - Join with the host's IP. The host must allow UDP port **7777** (forward it on the router for internet play, or use a VPN such as Tailscale).
 - The host is authoritative (enemies, shots, health, score); clients report their own movement.
-- Command-line: `-host coop|pvp`, `-join <ip[:port]>`, `-solo`, `-name <name>`, `-difficulty easy|normal|hard`, `-level <1-12>`, `-bot`. Test-only: `-autoclear`, `-shot`, `-showcase`, `-gore`, `-giveall`, `-weapon <0-5>`, `-autofire`, `-armor <0-5>`, `-armors`, `-menupage <0-3>`, `-opttab <0-1>`, `-pausemenu`.
+- Command-line: `-host coop|pvp`, `-join <ip[:port]>`, `-solo`, `-name <name>`, `-difficulty easy|normal|hard`, `-level <1-25>`, `-bot`. Test-only: `-autoclear`, `-shot`, `-showcase`, `-gore`, `-giveall`, `-weapon <0-9>`, `-autofire`, `-armor <0-5>`, `-armors`, `-menupage <0-3>`, `-opttab <0-1>`, `-pausemenu`.
 
