@@ -538,9 +538,43 @@ public partial class QuakerGame : MonoBehaviour
         pickups.Add(pk);
     }
 
+    // Ammo box: an olive ammunition crate with the ammunition in view: brass bullets, red shotgun shells, a small rocket and a glowing blue energy cell.
+    void SpawnAmmoCrate(Vector3 p)
+    {
+        var g = new GameObject("Ammo box"); g.transform.SetParent(levelRoot.transform);
+        g.transform.position = p + Vector3.up * .8f;
+        var bx = g.AddComponent<BoxCollider>(); bx.isTrigger = true; bx.size = Vector3.one * .8f;
+        var olive = PBR(new Color(.22f, .28f, .13f), null, 0f, .4f); var dark = PBR(new Color(.1f, .13f, .07f), null, 0f, .4f); var yellow = PBR(new Color(.9f, .75f, .1f), null, 0f, .4f);
+        var brass = PBR(new Color(.85f, .62f, .2f), null, .8f, .6f); var steel = PBR(new Color(.55f, .57f, .62f), null, .8f, .5f); var shell = PBR(new Color(.8f, .12f, .08f), null, 0f, .5f);
+        void Part(PrimitiveType t, Vector3 pos, Vector3 sc, Material m, Vector3 euler = default) { var o = GameObject.CreatePrimitive(t); Destroy(o.GetComponent<Collider>()); o.transform.SetParent(g.transform, false); o.transform.localPosition = pos; o.transform.localScale = sc; o.transform.localEulerAngles = euler; o.GetComponent<Renderer>().sharedMaterial = m; }
+        Part(PrimitiveType.Cube, Vector3.zero, new Vector3(.62f, .3f, .42f), olive);                                  // the crate
+        Part(PrimitiveType.Cube, new Vector3(0, .16f, 0), new Vector3(.64f, .03f, .44f), dark);                       // lid rim
+        Part(PrimitiveType.Cube, new Vector3(0, 0, .2105f), new Vector3(.4f, .07f, .004f), yellow);                   // stencilled stripe on the front
+        Part(PrimitiveType.Cube, new Vector3(0, 0, -.2105f), new Vector3(.4f, .07f, .004f), yellow);
+        Part(PrimitiveType.Cube, new Vector3(-.21f, 0, 0), new Vector3(.05f, .31f, .43f), dark); Part(PrimitiveType.Cube, new Vector3(.21f, 0, 0), new Vector3(.05f, .31f, .43f), dark);   // straps
+        for (int i = 0; i < 4; i++)                                                                                   // bullets standing on the lid
+        {
+            float x = -.12f + i * .06f;
+            Part(PrimitiveType.Cylinder, new Vector3(x, .245f, .1f), new Vector3(.045f, .06f, .045f), brass);
+            Part(PrimitiveType.Sphere, new Vector3(x, .31f, .1f), new Vector3(.045f, .06f, .045f), steel);
+        }
+        for (int i = 0; i < 2; i++)                                                                                   // two shotgun shells
+        {
+            float x = .17f + i * .065f;
+            Part(PrimitiveType.Cylinder, new Vector3(x, .245f, .1f), new Vector3(.055f, .055f, .055f), shell);
+            Part(PrimitiveType.Cylinder, new Vector3(x, .195f, .1f), new Vector3(.058f, .02f, .058f), brass);
+        }
+        Part(PrimitiveType.Cylinder, new Vector3(0, .21f, -.08f), new Vector3(.065f, .24f, .065f), steel, new Vector3(0, 0, 90));    // a small rocket lying on the lid
+        Part(PrimitiveType.Sphere, new Vector3(.27f, .21f, -.08f), new Vector3(.065f, .07f, .065f), shell);
+        Part(PrimitiveType.Cylinder, new Vector3(-.23f, .22f, .1f), new Vector3(.075f, .05f, .075f), Glow(new Color(.2f, .5f, 1f)));   // an energy cell
+        var pk = g.AddComponent<Pickup>();
+        pickups.Add(pk);
+    }
+
     void SpawnPickup(Vector3 p, bool hp)
     {
         if (hp) { SpawnMedkit(p); return; }
+        if (!hp) { SpawnAmmoCrate(p); return; }
         var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
         g.transform.SetParent(levelRoot.transform);
         g.transform.position = p + Vector3.up * 0.8f; g.transform.localScale = Vector3.one * .6f;

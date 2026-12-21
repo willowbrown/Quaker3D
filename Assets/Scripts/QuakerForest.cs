@@ -133,7 +133,18 @@ public partial class QuakerGame
         }
         FlushBatches(tufts, "Grass", new Color(1.1f, 1.15f, 1f, 1f));
         Debug.Log("Q3 forest: " + made + " photo trees, " + bm + " photo bushes and " + gm + " grass clumps placed");
-        foreach (var a in System.Environment.GetCommandLineArgs()) if (a == "-forestlook") Invoke(nameof(ForestLook), 4f);
+        foreach (var a in System.Environment.GetCommandLineArgs()) { if (a == "-forestlook") Invoke(nameof(ForestLook), 4f); if (a == "-pickshow") Invoke(nameof(PickShow), 3f); }
+    }
+
+    // test flag: a first-aid box, an ammunition crate and two armor vests lined up in front of the player on the grass
+    void PickShow()
+    {
+        Teleport(new Vector3(60f, 1.1f, 80f)); yaw = 90f; pitch = 14f; Invoke(nameof(PickShow2), 1.5f);
+    }
+    void PickShow2()
+    {
+        var f = cam.transform.forward; f.y = 0; f.Normalize(); var r = new Vector3(f.z, 0, -f.x); var at = new Vector3(60f, .7f, 80f) + f * 3.2f;
+        SpawnMedkit(at - r * 1.4f); SpawnPickup(at - r * .3f, false); SpawnArmorPickup(at + r * .9f, 2);
     }
 
     // test flag: stand on the red headquarters roof and look out over the trees (-bushlook: stand on the grass facing the bushes)
