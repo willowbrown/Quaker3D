@@ -42,20 +42,33 @@ public static partial class CreatureBuilder
         // head and face
         Face(g, m, L, mSkin, mSkinDk, mLip, mHair, mWhite, mIris, mPupil);
         if (uni && cls <= 4) Prim(S, m, new Vector3(0, 1.1f, -.01f), new Vector3(.6f, .34f, .62f), mTeam);       // helmet in the team colour
-        // arms: shoulder, upper arm, elbow, forearm, hand with a thumb
+        // arms: shoulder, upper arm, elbow joint, bare forearm and a hand. The arms are posed each frame so the hands meet the rifle (see CreatureRig.HoldRifle).
         float ax = (fem ? .42f : .52f);
         r.armL = Pivot(m, new Vector3(-ax, .55f, 0)); r.armR = Pivot(m, new Vector3(ax, .55f, 0));
         foreach (int s in new[] { -1, 1 }) Prim(S, m, new Vector3(s * (ax - .02f), .56f, 0), Vector3.one * (uni ? (fem ? .21f : .25f) : (fem ? .19f : .23f)), uni ? mTeam : mCloth);   // shoulder cap (team colour)
         foreach (var arm in new[] { r.armL, r.armR })
         {
-            float t = fem ? .85f : 1f;
-            Prim(Cap, arm, new Vector3(0, -.2f, 0), new Vector3(.13f * t, .19f, .13f * t), mCloth);                // upper arm
+            float t = fem ? .85f : 1f; bool left = arm == r.armL;
+            Prim(Cap, arm, new Vector3(0, -.19f, 0), new Vector3(.13f * t, .19f, .13f * t), mCloth);                // upper arm
             Prim(S, arm, new Vector3(0, -.38f, 0), new Vector3(.12f * t, .12f, .12f * t), mCloth);                // elbow
-            Prim(Cap, arm, new Vector3(0, -.55f, 0), new Vector3(.11f * t, .17f, .11f * t), mSkin);                // forearm (sleeve rolled up)
-            Prim(Cap, arm, new Vector3(0, -.46f, 0), new Vector3(.16f * t, .06f, .16f * t), mCloth);               // rolled cuff
-            Hand(arm, arm == r.armL ? -1 : 1, mSkin, mSkinDk, t);
+            var fore = Pivot(arm, new Vector3(0, -.38f, 0));                                                        // the elbow joint
+            var hr = Pivot(fore, new Vector3(0, .38f, 0));                                                          // frame in which the forearm and hand are built (arm coordinates)
+            Prim(Cap, hr, new Vector3(0, -.55f, 0), new Vector3(.11f * t, .17f, .11f * t), mSkin);                  // forearm (sleeve rolled up)
+            Prim(Cap, hr, new Vector3(0, -.46f, 0), new Vector3(.16f * t, .06f, .16f * t), mCloth);                 // rolled cuff
+            Hand(hr, left ? -1 : 1, mSkin, mSkinDk, t);
+            if (left) r.foreL = fore; else r.foreR = fore;
         }
-        Prim(Cube, r.armR, new Vector3(0, -.84f, .1f), new Vector3(.07f, .9f, .09f), mMetal);               // rifle along the arm
+        // the rifle: held at the shoulder, right hand on the grip, left hand under the handguard
+        var mWood = g.Solid(new Color(.3f, .19f, .1f));
+        r.rifle = Pivot(m, new Vector3(fem ? .09f : .11f, .45f, .2f));
+        Prim(Cube, r.rifle, new Vector3(0, 0, .12f), new Vector3(.07f, .1f, .5f), mMetal);                           // receiver
+        Prim(Cube, r.rifle, new Vector3(0, -.01f, -.22f), new Vector3(.065f, .13f, .3f), mWood);                      // stock, against the shoulder
+        Prim(Cube, r.rifle, new Vector3(0, -.01f, .5f), new Vector3(.075f, .08f, .34f), mWood);                       // handguard
+        Prim(PrimitiveType.Cylinder, r.rifle, new Vector3(0, .015f, .82f), new Vector3(.035f, .2f, .035f), mMetal, new Vector3(90, 0, 0));   // barrel
+        Prim(Cube, r.rifle, new Vector3(0, -.13f, .2f), new Vector3(.05f, .17f, .08f), mMetal, new Vector3(-12, 0, 0));      // magazine
+        Prim(Cube, r.rifle, new Vector3(0, -.09f, -.04f), new Vector3(.045f, .12f, .05f), mMetal, new Vector3(15, 0, 0));    // pistol grip
+        Prim(Cube, r.rifle, new Vector3(0, .075f, .1f), new Vector3(.03f, .05f, .12f), mMetal);                       // sight
+        r.gripR = Pivot(r.rifle, new Vector3(0, -.08f, -.04f)); r.gripL = Pivot(r.rifle, new Vector3(0, -.06f, .46f)); r.muzzle = Pivot(r.rifle, new Vector3(0, .015f, 1.05f));
         if (uni) Uniform(g, m, cls, team, uniColor, false);
     }
 

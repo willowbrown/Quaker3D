@@ -3,7 +3,8 @@ using UnityEngine;
 // The character screen: male or female, skin, hair, eye colour and sliders for the shape of the face, with a turning preview.
 public partial class QuakerGame
 {
-    MenuPage charFrom = MenuPage.Single; Camera prevCam; RenderTexture prevRT; Transform prevRoot; string prevKey = ""; float prevYaw = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-charhand") >= 0 ? 0f : 12f; Light prevLight; Vector2 charScroll;
+    MenuPage charFrom = MenuPage.Single; Camera prevCam; RenderTexture prevRT; Transform prevRoot; string prevKey = ""; float prevYaw = ArgYaw();
+    static float ArgYaw() { var a = System.Environment.GetCommandLineArgs(); for (int i = 0; i < a.Length - 1; i++) if (a[i] == "-charyaw" && float.TryParse(a[i + 1], out var v)) return v; return System.Array.IndexOf(a, "-charhand") >= 0 ? 0f : 12f; } Light prevLight; Vector2 charScroll;
 
     // the little "Character: Male / Female  [Customize]" line on the start pages
     void CharPicker()

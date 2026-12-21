@@ -8,6 +8,7 @@ public class CreatureRig : MonoBehaviour
 {
     public QuakerGame game; public CreatureType type;
     public Transform model, armL, armR, legL, legR, jaw, tail;
+    public Transform foreL, foreR, rifle, gripL, gripR, muzzle;      // soldiers: elbow joints and the rifle with the places the hands go
     public Transform[] legs4;
     public Renderer[] renders; public Material[] orig;
     public Color gibColor = Color.red;
@@ -28,6 +29,28 @@ public class CreatureRig : MonoBehaviour
         legL.localRotation = Quaternion.Euler(P(sw, -88f, sw * .3f), 0, P(0f, 8f, 4f)); legR.localRotation = Quaternion.Euler(P(-sw, -88f, -sw * .3f), 0, P(0f, -8f, -4f));
         armR.localRotation = Quaternion.Euler(-90f + aimPitch - tilt, 0, 0);
         armL.localRotation = Quaternion.Euler(-70f + aimPitch - tilt, 0, 15f);
+    }
+
+    // A soldier holds the rifle the way a real one does: stock in the shoulder, right hand on the grip, left hand under the handguard, elbows bent and tucked in.
+    // The rifle points where the soldier aims; each arm is solved as two bones (upper arm .38 long, forearm to the palm .41) reaching for its grip.
+    void HoldRifle()
+    {
+        float tilt = P(0f, 0f, 90f);
+        rifle.localRotation = Quaternion.Euler(aimPitch - tilt, 0, 0);
+        Reach(armL, foreL, gripL, -1); Reach(armR, foreR, gripR, 1);
+    }
+    void Reach(Transform sh, Transform fore, Transform tgt, int side)
+    {
+        float sc = model.lossyScale.y, a = .38f * sc, b = .41f * sc;
+        Vector3 S = sh.position, d = tgt.position - S; float L = Mathf.Clamp(d.magnitude, Mathf.Abs(a - b) + .02f, a + b - .005f); Vector3 u = d.sqrMagnitude > 1e-6f ? d.normalized : Vector3.forward;
+        float cosT = Mathf.Clamp((a * a + L * L - b * b) / (2f * a * L), -1f, 1f), sinT = Mathf.Sqrt(1f - cosT * cosT);
+        Vector3 pole = model.TransformDirection(new Vector3(side * .7f, -1f, -.25f)); Vector3 pp = pole - u * Vector3.Dot(pole, u); pp = pp.sqrMagnitude > 1e-6f ? pp.normalized : Vector3.down;
+        Vector3 E = S + u * (a * cosT) + pp * (a * sinT), T = S + u * L;
+        sh.rotation = DownAlong(E - S, model.forward); fore.rotation = DownAlong(T - E, model.forward);
+    }
+    static Quaternion DownAlong(Vector3 dir, Vector3 fwd)           // a rotation whose local -y points along dir
+    {
+        Vector3 y = -dir.normalized; Vector3 z = fwd - y * Vector3.Dot(fwd, y); if (z.sqrMagnitude < 1e-5f) z = Vector3.right; return Quaternion.LookRotation(z.normalized, y);
     }
 
     public void SetFlash(bool on)
@@ -88,6 +111,7 @@ public class CreatureRig : MonoBehaviour
                     model.localRotation = Quaternion.Euler(amp * 8f + (attacking ? 12f : 0), 0, 0);
                     stK = Mathf.MoveTowards(stK, type == CreatureType.Soldier ? stance : 0, Time.deltaTime * 4f);
                     if (stK > .01f) PoseStance(sw);
+                    if (rifle != null) HoldRifle();
                     break;
                 }
             case CreatureType.Hound:
