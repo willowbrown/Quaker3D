@@ -251,7 +251,7 @@ public partial class QuakerGame
         {
             start = from + (to - from).normalized * .6f + Vector3.down * .25f;
             if (shooter == localId && gun != null) start = gun.Muzzle(w);
-            else if (players.TryGetValue(shooter, out var sp) && sp.avatar != null && sp.avatar.rig != null && sp.avatar.rig.armR != null) start = sp.avatar.rig.muzzle != null ? sp.avatar.rig.muzzle.position : sp.avatar.rig.armR.TransformPoint(new Vector3(0, -1.22f, 0));
+            else if (players.TryGetValue(shooter, out var sp) && sp.avatar != null && sp.avatar.rig != null && sp.avatar.rig.armR != null) { sp.avatar.rig.lastShot = Time.time; start = sp.avatar.rig.muzzle != null ? sp.avatar.rig.muzzle.position : sp.avatar.rig.armR.TransformPoint(new Vector3(0, -1.22f, 0)); }
             if (Time.time - lastZapSfx > .12f) { lastZapSfx = Time.time; Sfx.Play(Sfx.Zap, from); }
         }
         Vector3 d = to - start; float len = d.magnitude; if (len < .05f) return; Vector3 dir = d / len;
@@ -290,7 +290,7 @@ public partial class QuakerGame
         if (Time.time - lastFlameSfx > .18f) { lastFlameSfx = Time.time; Sfx.Play(Sfx.Flame, from, .7f); }
         Vector3 start = from + dir * .6f + Vector3.down * .25f;
         if (shooter == localId && gun != null) start = gun.Muzzle(w);
-        else if (players.TryGetValue(shooter, out var sp) && sp.avatar != null && sp.avatar.rig != null && sp.avatar.rig.armR != null) start = sp.avatar.rig.muzzle != null ? sp.avatar.rig.muzzle.position : sp.avatar.rig.armR.TransformPoint(new Vector3(0, -1.22f, 0));
+        else if (players.TryGetValue(shooter, out var sp) && sp.avatar != null && sp.avatar.rig != null && sp.avatar.rig.armR != null) { sp.avatar.rig.lastShot = Time.time; start = sp.avatar.rig.muzzle != null ? sp.avatar.rig.muzzle.position : sp.avatar.rig.armR.TransformPoint(new Vector3(0, -1.22f, 0)); }
         EnsureFlameJet();
         for (int i = 0; i < 6; i++)
         {
@@ -347,7 +347,7 @@ public partial class QuakerGame
         Vector3 start = from + d / len * 0.6f + Vector3.down * 0.25f;
         if (shooter == localId && gun != null) start = gun.Muzzle(w);
         else if (players.TryGetValue(shooter, out var sp) && sp.avatar != null && sp.avatar.rig != null && sp.avatar.rig.armR != null)
-            start = sp.avatar.rig.muzzle != null ? sp.avatar.rig.muzzle.position : sp.avatar.rig.armR.TransformPoint(new Vector3(0, -1.22f, 0));
+            { sp.avatar.rig.lastShot = Time.time; start = sp.avatar.rig.muzzle != null ? sp.avatar.rig.muzzle.position : sp.avatar.rig.armR.TransformPoint(new Vector3(0, -1.22f, 0)); }
         Vector3 dd = to - start;
         var flare = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         DestroyImmediate(flare.GetComponent<Collider>());

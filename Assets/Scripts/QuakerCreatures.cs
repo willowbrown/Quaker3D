@@ -8,6 +8,8 @@ public class CreatureRig : MonoBehaviour
 {
     public QuakerGame game; public CreatureType type;
     public Transform model, armL, armR, legL, legR, jaw, tail;
+    static readonly bool forceAim = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-charaim") >= 0;
+    public float lastShot = -99f, raise;                                   // time of the last shot and how far the rifle is raised to the cheek (0 low ready, 1 aiming)
     public Transform foreL, foreR, rifle, gripL, gripR, muzzle;      // soldiers: elbow joints and the rifle with the places the hands go
     public Transform[] legs4;
     public Renderer[] renders; public Material[] orig;
@@ -36,7 +38,9 @@ public class CreatureRig : MonoBehaviour
     void HoldRifle()
     {
         float tilt = P(0f, 0f, 90f);
-        rifle.localRotation = Quaternion.Euler(aimPitch - tilt, 0, 0);
+        raise = Mathf.MoveTowards(raise, (Time.time - lastShot < 2.5f || forceAim) ? 1f : 0f, Time.deltaTime * 5f);
+        rifle.localPosition = Vector3.Lerp(new Vector3(.13f, .36f, .24f), new Vector3(.04f, .73f, .2f), raise);                 // low ready, then stock to the shoulder with the sights at eye level
+        rifle.localRotation = Quaternion.Euler(Mathf.Lerp(32f, aimPitch, raise) - tilt, 0, 0);
         Reach(armL, foreL, gripL, -1); Reach(armR, foreR, gripR, 1);
     }
     void Reach(Transform sh, Transform fore, Transform tgt, int side)
