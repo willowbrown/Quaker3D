@@ -9,7 +9,7 @@ public class BotBrain
 {
     public float nextThink, nextShot, sawAt, strafeUntil, sideUntil, sideDir = 1, spotAt, checkAt, ammoAt, aimNoiseAt;
     public float dbgAt, nearAt; public int viaSeq = -1; public bool passedVia; public int targetId = -1; public float strafeDir = 1;
-    public Vector3 goal, spot, lastPos; public bool hasSpot;
+    public Vector3 goal, spot, lastPos, cover; public bool hasSpot, hasCover, popped = true; public float coverAt, stanceAt;     // cover: the crate position this bot ducks behind while it fights
 }
 
 public partial class QuakerGame
@@ -90,7 +90,7 @@ public partial class QuakerGame
                 if (q.ghost || !q.alive || q.team == own) continue;
                 float d = (q.pos - p.pos).magnitude;
                 if (d > (p.cls == 7 ? 70f : 42f) || d >= bd || (q.Unseen && d > 6f)) continue;
-                if (!BotSees(eye, q)) continue;
+                if (!BotSees(b.hasCover ? p.pos + Vector3.up * EyeY[0] : eye, q)) continue;        // behind cover it judges from its standing eye, so ducking does not make it forget the enemy
                 best = q; bd = d;
             }
             int nt = best != null ? best.id : -1;
@@ -106,15 +106,21 @@ public partial class QuakerGame
         float speed = 8f * cl.speed * .92f * (p.hasFlag ? 1.1f : 1f);
         Vector3 toGoal = b.goal - p.pos; toGoal.y = 0;
         bool atGoal = toGoal.magnitude < 1.3f;
+        bool inCover = false;
         if (tgt != null && !p.hasFlag && !(IsAttacker(p.cls) && td > 7f) && !(IsSupport(p.cls) && td > BotRange(p) * 1.8f))
         {
             Vector3 flat = tgt.pos - p.pos; flat.y = 0; Vector3 fd = flat.normalized;
+            if (t >= b.coverAt || !b.hasCover) { b.coverAt = t + 2.5f; b.hasCover = td > 3.5f && FindCover(p, tgt, out b.cover); }
+            if (b.hasCover) { Vector3 tc = b.cover - p.pos; tc.y = 0; if (tc.magnitude > .5f) move = tc.normalized; else inCover = true; }
+            else {
             if (t >= b.strafeUntil) { b.strafeUntil = t + .7f + Random.value * 1.2f; b.strafeDir = Random.value < .5f ? -1f : 1f; }
             float closing = Mathf.Clamp((td - BotRange(p)) * .35f, -1f, 1f);
             if (p.cls == 7) closing = 0f;                                          // the Marksman holds still and shoots
             move = new Vector3(-fd.z, 0, fd.x) * b.strafeDir * .8f + fd * closing;
+            }
         }
         else if (!atGoal) move = BotPathDir(p, b, b.goal);
+        if (tgt == null) b.hasCover = false;
 
         // stuck? shuffle sideways for a moment and look for another way
         if (t >= b.checkAt)
@@ -127,6 +133,10 @@ public partial class QuakerGame
         if (t < b.sideUntil && move.sqrMagnitude > .01f) { Vector3 m = move.normalized; move = new Vector3(-m.z, 0, m.x) * b.sideDir + m * .3f; }
 
         if (move.sqrMagnitude > .001f) BotMove(p, move.sqrMagnitude > 1f ? move.normalized : move, speed, dt);
+        // behind a crate a soldier ducks out of sight, then stands to fire a burst over it, and ducks again
+        if (inCover) { if (t >= b.stanceAt) { b.popped = !b.popped; if (botDebug) Debug.Log($"[Quaker] COVER {p.name} popped={b.popped} at ({p.pos.x:0},{p.pos.z:0}) cover=({b.cover.x:0},{b.cover.z:0})"); b.stanceAt = t + (b.popped ? .9f + Random.value * .7f : .8f + Random.value * .7f); } p.stance = b.popped ? 0 : 1; }
+        else { p.stance = 0; b.popped = true; b.stanceAt = 0; }
+        eye = p.pos + Vector3.up * EyeY[p.stance];
 
         if (botDebug && t >= b.dbgAt && (p.cls == 0 && own == 0)) { b.dbgAt = t + 1.5f; var pc0 = BotCell(p.pos); var gf = BotField(BotCell(b.goal)); Debug.Log($"[Quaker] BOT {p.name} {TeamNames[own]} pos=({p.pos.x:0.0},{p.pos.z:0.0}) cell=({pc0.x},{pc0.y}) f={gf[pc0.x, pc0.y]} move=({move.x:0.00},{move.z:0.00}) side={(t < b.sideUntil)} tgt={b.targetId} hp={p.health}"); }
         if (botDebug && t >= b.nearAt && (p.pos - flagHome[1 - own]).magnitude < 16f) { b.nearAt = t + 3f; Debug.Log($"[Quaker] NEAR {p.name} {TeamNames[own]} at ({p.pos.x:0},{p.pos.z:0}) hp={p.health} flagState={flagState[1 - own]}"); }
@@ -140,7 +150,7 @@ public partial class QuakerGame
             float wantYaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, wantPitch = -Mathf.Atan2(to.y, flatLen) * Mathf.Rad2Deg;
             p.yaw = Mathf.MoveTowardsAngle(p.yaw, wantYaw, 420f * dt); p.pitch = Mathf.MoveTowards(p.pitch, wantPitch, 300f * dt);
             float err = Mathf.Abs(Mathf.DeltaAngle(p.yaw, wantYaw));
-            if (err < 7f && t >= b.nextShot && t - b.sawAt > .5f && !p.cloak)
+            if (err < 7f && t >= b.nextShot && t - b.sawAt > .5f && !p.cloak && (!inCover || b.popped))
             {
                 int w = BotGun(cl, td); var def = Weapons.All[w];
                 Vector3 dir = Quaternion.Euler(p.pitch, p.yaw, 0) * Vector3.forward;
@@ -155,6 +165,24 @@ public partial class QuakerGame
             else p.yaw += 35f * dt;                                                 // standing guard: look around
             p.pitch = Mathf.MoveTowards(p.pitch, 0f, 120f * dt);
         }
+    }
+
+    // The nearest crate that has room behind it, away from the enemy: stand there and the crate is between us.
+    bool FindCover(PlayerState p, PlayerState foe, out Vector3 spot)
+    {
+        spot = p.pos; if (crateList == null) return false;
+        float best = 14f; bool found = false;
+        foreach (var c in crateList)
+        {
+            Vector3 cp = new Vector3(c.x, p.pos.y, c.z); float dp = (cp - p.pos).magnitude; if (dp > best + 3f) continue;
+            Vector3 away = cp - foe.pos; away.y = 0; if (away.sqrMagnitude < 1f) continue; away.Normalize();
+            Vector3 s = cp + away * (Mathf.Max(c.sx, c.sz) * .55f + BotR + .45f); s.y = p.pos.y;
+            if (BotBlocked(s)) continue;
+            float d = (s - p.pos).magnitude; if (d >= best) continue;
+            if (Vector3.Dot((cp - p.pos).normalized, (foe.pos - p.pos).normalized) < -.2f && d > 4f) continue;           // not a crate on the far side of us
+            best = d; spot = s; found = true;
+        }
+        return found;
     }
 
     float BotRange(PlayerState p)
