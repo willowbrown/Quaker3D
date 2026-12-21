@@ -3,7 +3,7 @@ using UnityEngine;
 // The character screen: male or female, skin, hair, eye colour and sliders for the shape of the face, with a turning preview.
 public partial class QuakerGame
 {
-    MenuPage charFrom = MenuPage.Single; Camera prevCam; RenderTexture prevRT; Transform prevRoot; string prevKey = ""; float prevYaw = 12f; Light prevLight; Vector2 charScroll;
+    MenuPage charFrom = MenuPage.Single; Camera prevCam; RenderTexture prevRT; Transform prevRoot; string prevKey = ""; float prevYaw = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-charhand") >= 0 ? 0f : 12f; Light prevLight; Vector2 charScroll;
 
     // the little "Character: Male / Female  [Customize]" line on the start pages
     void CharPicker()
@@ -65,6 +65,7 @@ public partial class QuakerGame
         if (prevCam == null)
         {
             var go = new GameObject("PreviewCam"); go.transform.position = new Vector3(0, -399.1f, 4.4f); go.transform.LookAt(new Vector3(0, -399.35f, 0));
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-charhand") >= 0) { go.transform.position = new Vector3(1.5f, -399.3f, .95f); go.transform.LookAt(new Vector3(.5f, -399.45f, .88f)); }
             prevCam = go.AddComponent<Camera>(); prevCam.enabled = false; prevCam.fieldOfView = 34f; prevCam.clearFlags = CameraClearFlags.SolidColor; prevCam.backgroundColor = new Color(.13f, .15f, .2f); prevCam.nearClipPlane = .1f; prevCam.farClipPlane = 30f;
             prevRT = new RenderTexture(300, 440, 24) { name = "PreviewRT" }; prevRT.Create(); prevCam.targetTexture = prevRT;
             var lg = new GameObject("PreviewLight"); lg.transform.position = new Vector3(1.6f, -397.5f, 3.2f); prevLight = lg.AddComponent<Light>(); prevLight.type = LightType.Point; prevLight.range = 14f; prevLight.intensity = 2.4f; prevLight.shadows = LightShadows.None;
