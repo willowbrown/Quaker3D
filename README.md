@@ -26,6 +26,7 @@ Download `Quaker3D-android.apk` from the latest release, open it on the device a
 
 ## Campaign
 - **24 levels**, generated from a fixed seed per level (identical for every player), growing from 21x21 to 47x47 cells with a new colour theme each time. Levels 4, 8, 12, 16 and 20 are boss fights and level 24 is the final boss. Some levels have an upper floor reached by stairs. Level 25 is the outdoor Open Field used by Team Battle.
+- **Eerie single player:** in single player a 56-second eerie music loop plays (menus and network games have no music): clashing drones, glassy tones, ghostly choirs, a detuned music box. Every 8 to 22 seconds a far-off whisper, creak, chain rattle, moan, scratching, heavy door or howl plays from a random direction, and a heartbeat starts below 30 health and quickens as it drops. All of it is synthesised in code; Options has a Music volume slider. The sounds were checked for errors and timing but not tuned by ear yet.
 - **Gold key and locked vault (single player, from level 5):** an iron door with a gold lock seals a two-cell vault holding the best armor and a strong gun (the lightning gun from level 8). The gold key lies in another room. Pick it up (the HUD shows GOLD KEY), walk up to the door and it slides open. In network games the vault stays sealed. Test flags: `-doorlook` walks to the door, `-givekey` adds the key.
 - **Difficulty** (solo and co-op): Easy, Normal or Hard changes enemy health, speed, damage, count and pickups.
 - **Creatures** are built from real 3D parts and animated: horned grunts, spiked hounds, one-eyed floaters, a boss demon, and soldier models for other players.
@@ -56,7 +57,7 @@ Red against Blue, capture the enemy flag. Up to **18 players**, on the outdoor *
 Host with **Host Team Battle** or a dedicated server (`-host team` or `-dedicated team`; `-nobots` turns the bots off). On Android the **Class** button opens the class menu.
 
 ## Menu and options
-Single Player, Multiplayer, Options (sound and video) and Quit. Press Esc in game to pause and open the menu (single player freezes; online games keep running).
+Single Player, Multiplayer, Options (sound with master, effects and music volume, and video) and Quit. Press Esc in game to pause and open the menu (single player freezes; online games keep running).
 
 ## Multiplayer
 - **Host Co-op**: everyone fights the same enemies. **Host PvP**: deathmatch, first to 10 frags. **Host Team Battle**: see above.
