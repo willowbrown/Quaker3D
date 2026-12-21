@@ -164,6 +164,7 @@ public partial class QuakerGame
             var l = bl.AddComponent<Light>(); l.type = LightType.Point; l.range = 22; l.intensity = 1.2f; l.color = TeamColor(t); l.shadows = LightShadows.None;
         }
         BuildForest(w, h, data);                                                    // photographed spruce trees round the field
+        BuildMirror(new Vector3(30 * Cell, WallH * .5f, 16 * Cell + .02f), 2 * Cell, WallH);                  // floor-to-ceiling mirror on the town hall's north wall
     }
 
     // ---------------------------------------------------------------- rocket jump

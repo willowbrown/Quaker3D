@@ -133,7 +133,7 @@ public partial class QuakerGame
         }
         FlushBatches(tufts, "Grass", new Color(1.1f, 1.15f, 1f, 1f));
         Debug.Log("Q3 forest: " + made + " photo trees, " + bm + " photo bushes and " + gm + " grass clumps placed");
-        foreach (var a in System.Environment.GetCommandLineArgs()) { if (a == "-forestlook") Invoke(nameof(ForestLook), 4f); if (a == "-pickshow") Invoke(nameof(PickShow), 3f); }
+        foreach (var a in System.Environment.GetCommandLineArgs()) { if (a == "-forestlook") Invoke(nameof(ForestLook), 4f); if (a == "-pickshow") Invoke(nameof(PickShow), 3f); if (a == "-mirrorlook") Invoke(nameof(MirrorLook), 1.5f); }
     }
 
     // test flag: a first-aid box, an ammunition crate and two armor vests lined up in front of the player on the grass
