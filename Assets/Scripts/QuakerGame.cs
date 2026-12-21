@@ -253,6 +253,7 @@ public partial class QuakerGame : MonoBehaviour
         enemies.Clear(); pickups.Clear(); spawns.Clear();
         var data = QuakerLevels.Generate(lvl, mode != GameMode.Coop, difficulty);
         map = data.lower; map2 = data.stairs ? data.upper : null;
+        map = VaultFilter(map); if (map2 != null) map2 = VaultFilter(map2); vaultDoors.Clear(); hasKey = false; vaultTestAt = 0;
         int h = map.Length, w = map[0].Length;
         stairsOn = data.stairs; outdoor = data.outdoor;
         outFlag[0] = outFlag[1] = Vector3.zero; outSpawn[0].Clear(); outSpawn[1].Clear(); crateList = null; botFields.Clear();
@@ -321,6 +322,8 @@ public partial class QuakerGame : MonoBehaviour
                         wl.transform.localScale = new Vector3(Cell, wallTop, Cell);
                         wl.GetComponent<Renderer>().sharedMaterial = wallMat;
                     }
+                    else if (c == 'D') SpawnVaultDoor(p, wallTop);
+                    else if (c == 'k') SpawnKey(p);
                     else if (c == 'P' || c == 'S') spawns.Add(p + Vector3.up * 1.1f);
                     else if (c == 'E' && mode == GameMode.Coop) SpawnEnemy(p, false);
                     else if (c == 'B' && mode == GameMode.Coop) SpawnEnemy(p, true);
@@ -343,7 +346,7 @@ public partial class QuakerGame : MonoBehaviour
             for (int z = 2; z < h - 1; z += 4)
                 for (int x = 2; x < w - 1; x += 4)
                 {
-                    if (m[z][x] == '#' || m[z][x] == '=' || m[z][x] == 'w') continue;
+                    if (m[z][x] == '#' || m[z][x] == '=' || m[z][x] == 'w' || m[z][x] == 'D') continue;
                     Vector3 c0 = new Vector3((x + .5f) * Cell, by, (z + .5f) * Cell);
                     int dir = -1; for (int k = 0; k < 4; k++) if (m[z + ddz[k]][x + ddx[k]] == '#') { dir = k; break; }
                     var tg = new GameObject("Torch"); tg.transform.SetParent(levelRoot.transform);
@@ -638,6 +641,7 @@ public partial class QuakerGame : MonoBehaviour
         // single player really pauses while the menu is open (online games keep running)
         Time.timeScale = (role == NetRole.Offline && !bot && !showcase && !autoClear && QuakerCursor.lockState != CursorLockMode.Locked) ? 0f : 1f;
         { bool eerie = role == NetRole.Offline && mode == GameMode.Coop && !bot && !showcase && players.ContainsKey(localId); var lp = eerie ? players[localId] : null; QuakerEerie.Tick(eerie, lp != null ? lp.health : 100, lp == null || lp.alive, cam ? cam.position : Vector3.zero); }
+        VaultTick(); VaultTestTick();
         if (pauseMenuTest && Time.time > 1.5f && QuakerCursor.lockState == CursorLockMode.Locked) { QuakerCursor.lockState = CursorLockMode.None; page = MenuPage.Main; }
         PumpNet();
         if (dsShot > 0 && Time.time > dsShot && !shotTaken) { shotTaken = true; ScreenCapture.CaptureScreenshot("F:/source/repos/q3d_ds.png"); }   // test hook: screenshot of the dedicated server window
@@ -752,9 +756,10 @@ public partial class QuakerGame : MonoBehaviour
                     if (!p.alive || (p.pos - pk.transform.position).sqrMagnitude > 2.5f) continue;
                     if (pk.weapon >= 0) GiveWeapon(p, pk.weapon);
                     else if (pk.armorTier >= 0) { if (!GiveArmor(p, pk.armorTier)) continue; }
+                    else if (pk.isKey) { if (hasKey || p.id != localId) continue; hasKey = true; Say("GOLD KEY  -  find the locked door"); }
                     else if (pk.isHealth) { if (p.health >= MaxHp(p)) continue; p.health = Mathf.Min(MaxHp(p), p.health + 35); }
                     else GiveAmmoBox(p);
-                    pk.gameObject.SetActive(false); pk.respawnAt = (pk.isDrop || (pk.isHealth && mode == GameMode.Coop)) ? float.MaxValue : t + 20; if (p.id == localId) PlayLocal(Sfx.Pickup); break;
+                    pk.gameObject.SetActive(false); pk.respawnAt = (pk.isDrop || pk.isKey || (pk.isHealth && mode == GameMode.Coop)) ? float.MaxValue : t + 20; if (p.id == localId) PlayLocal(Sfx.Pickup); break;
                 }
             }
             else if (phase == Phase.Playing && t >= pk.respawnAt) pk.gameObject.SetActive(true);

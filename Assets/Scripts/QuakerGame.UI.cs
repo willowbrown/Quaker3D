@@ -20,7 +20,7 @@ public partial class QuakerGame
     void OnGUI()
     {
         EnsureStyles();
-        if (!started) DrawMenu(); else { DrawHud(); }
+        if (!started) DrawMenu(); else { DrawHud(); DrawVaultHud(); }
         QuakerTouch.Draw();
         if (Time.unscaledTime < saveMsgUntil)
         {

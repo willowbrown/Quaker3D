@@ -150,7 +150,7 @@ public class Enemy : MonoBehaviour
 
 public class Pickup : MonoBehaviour
 {
-    public bool isHealth; public float respawnAt; public int weapon = -1, armorTier = -1; public GameObject ring; float y0 = float.NaN;
+    public bool isHealth, isKey; public float respawnAt; public int weapon = -1, armorTier = -1; public GameObject ring; float y0 = float.NaN;
     public bool isDrop; public int cell = -1; public float spawnedAt;
     public void Rebase() { y0 = float.NaN; }
     void Update()

@@ -26,6 +26,7 @@ Download `Quaker3D-android.apk` from the latest release, open it on the device a
 
 ## Campaign
 - **24 levels**, generated from a fixed seed per level (identical for every player), growing from 21x21 to 47x47 cells with a new colour theme each time. Levels 4, 8, 12, 16 and 20 are boss fights and level 24 is the final boss. Some levels have an upper floor reached by stairs. Level 25 is the outdoor Open Field used by Team Battle.
+- **Gold key and locked vault (single player, from level 5):** an iron door with a gold lock seals a two-cell vault holding the best armor and a strong gun (the lightning gun from level 8). The gold key lies in another room. Pick it up (the HUD shows GOLD KEY), walk up to the door and it slides open. In network games the vault stays sealed. Test flags: `-doorlook` walks to the door, `-givekey` adds the key.
 - **Difficulty** (solo and co-op): Easy, Normal or Hard changes enemy health, speed, damage, count and pickups.
 - **Creatures** are built from real 3D parts and animated: horned grunts, spiked hounds, one-eyed floaters, a boss demon, and soldier models for other players.
 

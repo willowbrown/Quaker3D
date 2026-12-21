@@ -238,6 +238,39 @@ public static class QuakerLevels
             if (hasStairs) upEnemies = Mathf.Max(2, Mathf.RoundToInt((2 + Mathf.Min(level, 16) / 2) * (level < 6 ? 4f : 1f) * CountMul(diff)));
         }
 
+        // ---- a locked vault from level 5 (single player co-op only): an iron door 'D' in a room wall, two cells of prizes behind it, and the gold key 'k' in another room
+        if (!pvp && level >= 4 && n > 2)
+        {
+            int[] vdx = { 1, -1, 0, 0 }, vdy = { 0, 0, 1, -1 };
+            bool Rock(int x, int y) => x >= 2 && y >= 2 && x < s - 2 && y < s - 2 && g[x, y] == '#';
+            var vc = new List<int[]>();
+            for (int y = 2; y < s - 2; y++) for (int x = 2; x < s - 2; x++)
+            {
+                if (g[x, y] != '.') continue;
+                for (int d = 0; d < 4; d++)
+                {
+                    int qx = vdy[d] != 0 ? 1 : 0, qy = vdx[d] != 0 ? 1 : 0, wx = x + vdx[d], wy = y + vdy[d];
+                    if (!Rock(wx, wy) || !Rock(wx + qx, wy + qy) || !Rock(wx - qx, wy - qy)) continue;
+                    bool ok = true;
+                    for (int dp = 2; dp <= 4 && ok; dp++) for (int a = -1; a <= 1; a++) if (!Rock(x + dp * vdx[d] + a * qx, y + dp * vdy[d] + a * qy)) { ok = false; break; }
+                    if (ok) vc.Add(new[] { x, y, vdx[d], vdy[d] });
+                }
+            }
+            if (vc.Count > 0)
+            {
+                var c = vc[rng.Next(vc.Count)];
+                g[c[0] + c[2], c[1] + c[3]] = 'D';
+                g[c[0] + 2 * c[2], c[1] + 2 * c[3]] = (char)('a' + maxT);               // the best armor
+                g[c[0] + 3 * c[2], c[1] + 3 * c[3]] = level >= 7 ? '9' : '8';          // a strong gun at the back
+                for (int tr = 0; tr < 20; tr++)
+                {
+                    var kr = rooms[1 + rng.Next(n - 1)];
+                    if (c[0] >= kr.xMin - 1 && c[0] <= kr.xMax && c[1] >= kr.yMin - 1 && c[1] <= kr.yMax) continue;      // not the room with the door
+                    Put(kr, 'k'); break;
+                }
+            }
+        }
+
         var data = new LevelData();
         data.lower = ToRows(g, s);
         if (!hasStairs) return data;
