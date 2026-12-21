@@ -163,6 +163,7 @@ public partial class QuakerGame
             var bl = new GameObject("BeaconLight"); bl.transform.SetParent(levelRoot.transform); bl.transform.position = new Vector3(bx, WallH + 6f, bz);
             var l = bl.AddComponent<Light>(); l.type = LightType.Point; l.range = 22; l.intensity = 1.2f; l.color = TeamColor(t); l.shadows = LightShadows.None;
         }
+        BuildForest(w, h);                                                      // photographed spruce trees round the field
     }
 
     // ---------------------------------------------------------------- rocket jump
