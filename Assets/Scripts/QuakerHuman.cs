@@ -20,20 +20,20 @@ public static partial class CreatureBuilder
         r.legL = Pivot(m, new Vector3(-.19f * hip, -.35f, 0)); r.legR = Pivot(m, new Vector3(.19f * hip, -.35f, 0));
         foreach (var lg in new[] { r.legL, r.legR })
         {
-            Prim(Cap, lg, new Vector3(0, -.2f, 0), new Vector3(.25f * hip, .2f, .26f * hip), mPants);               // thigh
-            Prim(S, lg, new Vector3(0, -.4f, .01f), new Vector3(.19f, .17f, .2f), mPants);                         // knee
-            Prim(Cap, lg, new Vector3(0, -.57f, 0), new Vector3(.17f, .17f, .18f), mPants);                        // shin
-            Prim(S, lg, new Vector3(0, -.5f, -.035f), new Vector3(.19f, .22f, .21f), mPants);                      // calf muscle
+            Prim(Cap, lg, new Vector3(0, -.2f, 0), new Vector3(.2f * hip, .2f, .21f * hip), mPants);               // thigh
+            Prim(S, lg, new Vector3(0, -.4f, .01f), new Vector3(.15f, .15f, .16f), mPants);                         // knee
+            Prim(Cap, lg, new Vector3(0, -.57f, 0), new Vector3(.13f, .17f, .14f), mPants);                        // shin
+            Prim(S, lg, new Vector3(0, -.5f, -.035f), new Vector3(.15f, .2f, .16f), mPants);                      // calf muscle
             Prim(PrimitiveType.Cylinder, lg, new Vector3(0, -.71f, 0), new Vector3(.2f, .06f, .2f), mBoot);        // boot shaft
             Prim(Cube, lg, new Vector3(0, -.8f, .08f), new Vector3(.21f, .12f, .4f), mBoot);                       // foot
             Prim(S, lg, new Vector3(0, -.79f, .27f), new Vector3(.21f, .12f, .16f), mBoot);                        // toe
         }
         // pelvis, waist, chest, shoulders, neck: a V-shaped man or a more hourglass woman
-        Prim(S, m, new Vector3(0, -.2f, 0), new Vector3(.56f * hip, .27f, .37f), mPants);                          // hips
-        Prim(S, m, new Vector3(0, .02f, 0), new Vector3((fem ? .38f : .46f), .34f, .32f), mCloth);                 // waist
+        Prim(S, m, new Vector3(0, -.2f, 0), new Vector3(.54f * hip, .36f, .38f), mPants);                          // hips
+        Prim(S, m, new Vector3(0, .05f, 0), new Vector3((fem ? .38f : .46f), .46f, .34f), mCloth);                 // waist
         Prim(Cube, m, new Vector3(0, -.05f, 0), new Vector3((fem ? .4f : .47f), .06f, .34f), mBelt);               // belt
-        Prim(S, m, new Vector3(0, .33f, 0), new Vector3((fem ? .52f : .64f) * (fem ? 1f : sh), .46f, .38f), mCloth);     // rib cage
-        Prim(S, m, new Vector3(0, .53f, -.01f), new Vector3((fem ? .58f : .74f) * (fem ? 1f : sh), .2f, .34f), mCloth);   // shoulder line
+        Prim(S, m, new Vector3(0, .32f, 0), new Vector3((fem ? .52f : .64f) * (fem ? 1f : sh), .6f, .4f), mCloth);     // rib cage
+        Prim(S, m, new Vector3(0, .5f, -.01f), new Vector3((fem ? .58f : .74f) * (fem ? 1f : sh), .3f, .36f), mCloth);   // shoulder line
         if (!fem) { foreach (int s in new[] { -1, 1 }) Prim(S, m, new Vector3(s * .12f, .39f, .15f), new Vector3(.22f, .17f, .13f), mCloth); }   // pectorals
         else { foreach (int s in new[] { -1, 1 }) Prim(S, m, new Vector3(s * .1f, .35f, .15f), new Vector3(.19f, .17f, .15f), mCloth); }       // bust
         if (!fem) Prim(Cube, m, new Vector3(0, .26f, .185f), new Vector3(.34f, .22f, .05f), mClothDk);                // chest rig
@@ -49,9 +49,9 @@ public static partial class CreatureBuilder
         foreach (var arm in new[] { r.armL, r.armR })
         {
             float t = fem ? .85f : 1f;
-            Prim(Cap, arm, new Vector3(0, -.2f, 0), new Vector3(.17f * t, .19f, .17f * t), mCloth);                // upper arm
-            Prim(S, arm, new Vector3(0, -.38f, 0), new Vector3(.15f * t, .14f, .15f * t), mCloth);                // elbow
-            Prim(Cap, arm, new Vector3(0, -.55f, 0), new Vector3(.14f * t, .17f, .14f * t), mSkin);                // forearm (sleeve rolled up)
+            Prim(Cap, arm, new Vector3(0, -.2f, 0), new Vector3(.13f * t, .19f, .13f * t), mCloth);                // upper arm
+            Prim(S, arm, new Vector3(0, -.38f, 0), new Vector3(.12f * t, .12f, .12f * t), mCloth);                // elbow
+            Prim(Cap, arm, new Vector3(0, -.55f, 0), new Vector3(.11f * t, .17f, .11f * t), mSkin);                // forearm (sleeve rolled up)
             Prim(Cap, arm, new Vector3(0, -.46f, 0), new Vector3(.16f * t, .06f, .16f * t), mCloth);               // rolled cuff
             Hand(arm, arm == r.armL ? -1 : 1, mSkin, mSkinDk, t);
         }
