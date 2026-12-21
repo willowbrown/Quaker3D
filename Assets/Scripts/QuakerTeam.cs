@@ -103,7 +103,8 @@ public partial class QuakerGame
             g.transform.SetParent(root.transform, false); g.transform.localPosition = pos; g.transform.localScale = scale; g.GetComponent<Renderer>().sharedMaterial = m; return g;
         }
         Part(PrimitiveType.Cylinder, new Vector3(0, 1.3f, 0), new Vector3(.09f, 1.3f, .09f), Solid(new Color(.75f, .75f, .8f)));
-        Part(PrimitiveType.Cube, new Vector3(0, 2.15f, .5f), new Vector3(.05f, .75f, 1f), Glow(col));
+        var banner = Mat(col); if (banner.HasProperty("_EmissionColor")) { banner.EnableKeyword("_EMISSION"); banner.SetColor("_EmissionColor", col * .55f); }      // a strong glow burns the banner out to white
+        Part(PrimitiveType.Cube, new Vector3(0, 2.15f, .5f), new Vector3(.05f, .75f, 1f), banner);
         var lg = new GameObject("FlagLight"); lg.transform.SetParent(root.transform, false); lg.transform.localPosition = new Vector3(0, 2f, 0);
         var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.range = 9; l.intensity = 1.4f; l.color = col;
         // a glowing ring on the floor marks the base

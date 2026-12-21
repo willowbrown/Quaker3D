@@ -9,7 +9,7 @@ public class BotBrain
 {
     public float nextThink, nextShot, sawAt, strafeUntil, sideUntil, sideDir = 1, spotAt, checkAt, ammoAt, aimNoiseAt;
     public float dbgAt, nearAt; public int viaSeq = -1; public bool passedVia; public int targetId = -1; public float strafeDir = 1;
-    public Vector3 goal, spot, lastPos, cover; public bool hasSpot, hasCover, popped = true; public float coverAt, stanceAt;     // cover: the crate position this bot ducks behind while it fights
+    public Vector3 goal, spot, lastPos, cover; public bool hasSpot, hasCover, popped = true; public float coverAt, stanceAt, coverMax, coverBan;     // cover: the crate position this bot ducks behind while it fights
 }
 
 public partial class QuakerGame
@@ -110,7 +110,8 @@ public partial class QuakerGame
         if (tgt != null && !p.hasFlag && !(IsAttacker(p.cls) && td > 7f) && !(IsSupport(p.cls) && td > BotRange(p) * 1.8f))
         {
             Vector3 flat = tgt.pos - p.pos; flat.y = 0; Vector3 fd = flat.normalized;
-            if (t >= b.coverAt || !b.hasCover) { b.coverAt = t + 2.5f; b.hasCover = td > 3.5f && FindCover(p, tgt, out b.cover); }
+            if (b.hasCover && t >= b.coverMax) { b.hasCover = false; b.coverBan = t + 5f; }                       // no camping: after seven seconds in cover it moves on for five
+            if (!b.hasCover && t >= b.coverBan && t >= b.coverAt && !IsAttacker(p.cls)) { b.coverAt = t + 1f; if (td > 3.5f && FindCover(p, tgt, out b.cover)) { b.hasCover = true; b.coverMax = t + 7f; } }
             if (b.hasCover) { Vector3 tc = b.cover - p.pos; tc.y = 0; if (tc.magnitude > .5f) move = tc.normalized; else inCover = true; }
             else {
             if (t >= b.strafeUntil) { b.strafeUntil = t + .7f + Random.value * 1.2f; b.strafeDir = Random.value < .5f ? -1f : 1f; }
