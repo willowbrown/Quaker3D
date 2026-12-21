@@ -831,9 +831,11 @@ public partial class QuakerGame : MonoBehaviour
         if (openCells.Count > 0)
         {
             Vector3 pick = spawns[0]; float bestD = -1;
+            int tries = 0;
             for (int i = 0; i < 12; i++)
             {
                 Vector3 c = openCells[Random.Range(0, openCells.Count)] + Vector3.up * 1.1f;
+                if (mode == GameMode.Team && InHeadquarters(c)) { i--; if (++tries > 80) break; continue; }       // never in either base
                 float d = 1000f;
                 foreach (var p in players.Values) if (p.id != exclude && p.alive) d = Mathf.Min(d, (p.pos - c).sqrMagnitude);
                 foreach (var e in enemies) if (!e.dead) d = Mathf.Min(d, (e.transform.position - c).sqrMagnitude);
@@ -862,7 +864,7 @@ public partial class QuakerGame : MonoBehaviour
         {
             if (p.hasFlag) DropFlag(p);
             // a defeated player comes back at a random open spot on the map (far from the living), not at the home base; joining, a new round and a class change in base still use the base
-            p.pos = afterDeath && openCells.Count > 0 ? PickSpawn(p.id) : TeamSpawn(p); p.alive = true; p.spawnSeq++; ApplyClass(p); p.stealth = true; p.stealthPos = p.pos;
+            p.pos = afterDeath && openCells.Count > 0 ? PickSpawn(p.id) : TeamSpawn(p);  if (afterDeath && botDebug) Debug.Log($"[Quaker] RESPAWN {p.name} at ({p.pos.x:0},{p.pos.z:0}) flags ({flagHome[0].x:0},{flagHome[0].z:0}) ({flagHome[1].x:0},{flagHome[1].z:0})"); p.alive = true; p.spawnSeq++; ApplyClass(p); p.stealth = true; p.stealthPos = p.pos;
             p.ignoreInputUntil = Time.time + 0.5f;
             if (p.id == localId) Teleport(p.pos);
             return;

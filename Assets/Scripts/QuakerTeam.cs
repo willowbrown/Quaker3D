@@ -126,6 +126,8 @@ public partial class QuakerGame
         }
     }
 
+    bool InHeadquarters(Vector3 c) => (new Vector2(c.x - flagHome[0].x, c.z - flagHome[0].z).magnitude < 18f || new Vector2(c.x - flagHome[1].x, c.z - flagHome[1].z).magnitude < 18f) && Mathf.Abs(c.y - 1.1f - flagHome[0].y) < 6f;
+
     Vector3 TeamSpawn(PlayerState p)
     {
         var list = teamSpawns[p.team & 1]; Vector3 pick = list[0]; float bestD = -1;
