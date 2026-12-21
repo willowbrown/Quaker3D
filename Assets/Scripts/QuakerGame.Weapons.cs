@@ -335,6 +335,7 @@ public partial class QuakerGame
 
     public void SpawnShotFx(Vector3 from, Vector3 to, bool hit, int w, int shooter)
     {
+        if (w == GrenadeW) { SpawnGrenadeFx(from, to, shooter); return; }
         var def = Weapons.All[Mathf.Clamp(w, 0, Weapons.Count - 1)];
         Vector3 d = to - from; float len = d.magnitude; if (len < 0.01f) return;
         if (def.kind == 3) { SpawnFlames(from, to, shooter, w); return; }

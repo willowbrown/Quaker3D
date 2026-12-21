@@ -9,7 +9,7 @@ public class BotBrain
 {
     public float nextThink, nextShot, sawAt, strafeUntil, sideUntil, sideDir = 1, spotAt, checkAt, ammoAt, aimNoiseAt;
     public float dbgAt, nearAt; public int viaSeq = -1; public bool passedVia; public int targetId = -1; public float strafeDir = 1;
-    public Vector3 goal, spot, lastPos, cover; public bool hasSpot, hasCover, popped = true; public float coverAt, stanceAt, coverMax, coverBan;     // cover: the crate position this bot ducks behind while it fights
+    public Vector3 goal, spot, lastPos, cover; public bool hasSpot, hasCover, popped = true; public float coverAt, stanceAt, coverMax, coverBan, seenAt, nextGrenade = 4f; public int seenId = -1; public Vector3 seenPos;     // cover: the crate position this bot ducks behind while it fights
 }
 
 public partial class QuakerGame
@@ -93,6 +93,7 @@ public partial class QuakerGame
                 if (!BotSees(b.hasCover ? p.pos + Vector3.up * EyeY[0] : eye, q)) continue;        // behind cover it judges from its standing eye, so ducking does not make it forget the enemy
                 best = q; bd = d;
             }
+            if (best != null) { b.seenId = best.id; b.seenPos = best.pos; b.seenAt = t; }
             int nt = best != null ? best.id : -1;
             if (nt != b.targetId) { b.targetId = nt; b.sawAt = t; }
             b.goal = BotGoal(p, b, t);
@@ -164,6 +165,7 @@ public partial class QuakerGame
         {
             if (move.sqrMagnitude > .01f) { float wy = Mathf.Atan2(move.x, move.z) * Mathf.Rad2Deg; p.yaw = Mathf.MoveTowardsAngle(p.yaw, wy, 360f * dt); }
             else p.yaw += 35f * dt;                                                 // standing guard: look around
+            if (!inCover && BotThrowGrenade(p, b, t, eye)) { }                   // an enemy that ducked out of sight gets a grenade over the cover
             p.pitch = Mathf.MoveTowards(p.pitch, 0f, 120f * dt);
         }
     }
