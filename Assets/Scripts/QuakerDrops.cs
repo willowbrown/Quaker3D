@@ -47,9 +47,9 @@ public partial class QuakerGame
         float dm = difficulty == Difficulty.Easy ? .8f : difficulty == Difficulty.Hard ? 1.3f : 1f;
         nextDrop = t + Random.Range(6f, 12f) * dm;
         bool low = false; foreach (var p in players.Values) if (p.alive && p.health < 60) low = true;
-        // what turns up: health (more often when someone is hurt), armor (about one in six), or an ammo box
+        // what turns up: health (more often when someone is hurt), armor (about one in three), or an ammo box
         float roll = Random.value, healthShare = low ? .55f : .35f;
-        int kind = roll < healthShare ? 0 : roll < healthShare + .17f ? 2 : 1;      // 0 health, 1 ammo, 2 armor
+        int kind = roll < healthShare ? 0 : roll < healthShare + .34f ? 2 : 1;      // 0 health, 1 ammo, 2 armor
         Pickup pick = null;
         if (kind == 2)
         {

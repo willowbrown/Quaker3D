@@ -225,6 +225,8 @@ public static class QuakerLevels
             if (hasStairs && k == maxT && maxT >= 1) { upA = k; continue; }
             Put(rooms[rng.Next(n)], (char)('a' + k));
         }
+        for (int k = pvp ? 0 : Mathf.Max(0, maxT - 1); k <= maxT; k++)                                  // a second helping: twice the armor lying around
+            if (!(hasStairs && k == maxT && maxT >= 1)) Put(rooms[rng.Next(n)], (char)('a' + k));
 
         int upEnemies = 0;
         if (!pvp)
