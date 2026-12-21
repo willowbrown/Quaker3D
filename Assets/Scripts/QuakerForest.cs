@@ -1,23 +1,58 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// The forest round the Open Field: real photographs of spruce trees (cut out, see-through background) standing on crossed upright pictures.
+// The scenery of the Open Field made from real photographs, shown on upright pictures with a see-through background:
+//  - a forest of spruce trees round the field (photographs of whole trees, two pictures crossed),
+//  - bushes on the grass (assembled from photographs of leafy sprigs, three pictures crossed).
 // The pictures are in Resources/Trees, drawn by the unlit cut-out shader in Resources/Shaders.
 public partial class QuakerGame
 {
-    static Texture2D[] treePics; static Shader cutoutShader;
+    static Texture2D[] treePics, bushPics; static Shader cutoutShader;
 
-    void BuildForest(int cellsW, int cellsH)
+    // many upright pictures of one kind, merged into a single mesh so they cost one draw call
+    class CardBatch
+    {
+        public Texture2D tex; public readonly List<Vector3> v = new List<Vector3>(); public readonly List<Vector2> uv = new List<Vector2>(); public readonly List<int> t = new List<int>();
+        public void Add(Vector3 foot, float width, float height, float yaw)
+        {
+            var hw = Quaternion.Euler(0, yaw, 0) * new Vector3(width * .5f, 0, 0); int b = v.Count;
+            v.Add(foot - hw); v.Add(foot + hw); v.Add(foot + hw + Vector3.up * height); v.Add(foot - hw + Vector3.up * height);
+            uv.Add(new Vector2(0, 0)); uv.Add(new Vector2(1, 0)); uv.Add(new Vector2(1, 1)); uv.Add(new Vector2(0, 1));
+            t.AddRange(new[] { b, b + 2, b + 1, b, b + 3, b + 2 });
+        }
+    }
+
+    bool LoadPictures()
     {
         if (treePics == null)
         {
-            treePics = new Texture2D[5];
+            treePics = new Texture2D[5]; bushPics = new Texture2D[4];
             for (int i = 0; i < treePics.Length; i++) treePics[i] = Resources.Load<Texture2D>("Trees/spruce" + i);
+            for (int i = 0; i < bushPics.Length; i++) bushPics[i] = Resources.Load<Texture2D>("Trees/bush" + i);
             cutoutShader = Resources.Load<Shader>("Shaders/QuakerCutout");
         }
-        if (cutoutShader == null) { Debug.LogWarning("Q3 forest: the cut-out shader is missing"); return; }
-        foreach (var t in treePics) if (t == null) { Debug.LogWarning("Q3 forest: a tree picture is missing"); return; }
+        if (cutoutShader == null) { Debug.LogWarning("Q3 forest: the cut-out shader is missing"); return false; }
+        foreach (var t in treePics) if (t == null) { Debug.LogWarning("Q3 forest: a tree picture is missing"); return false; }
+        foreach (var t in bushPics) if (t == null) { Debug.LogWarning("Q3 forest: a bush picture is missing"); return false; }
+        return true;
+    }
 
+    void FlushBatches(CardBatch[] batches, string name, Color tint)
+    {
+        for (int i = 0; i < batches.Length; i++)
+        {
+            var c = batches[i]; if (c.v.Count == 0) continue;
+            var mesh = new Mesh { name = name + i, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            mesh.SetVertices(c.v); mesh.SetUVs(0, c.uv); mesh.SetTriangles(c.t, 0); mesh.RecalculateBounds();
+            var go = new GameObject(name + i); go.transform.SetParent(levelRoot.transform);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = new Material(cutoutShader) { mainTexture = c.tex, color = tint };
+        }
+    }
+
+    void BuildForest(int cellsW, int cellsH, QuakerLevels.LevelData data)
+    {
+        if (!LoadPictures()) return;
         float fw = cellsW * Cell, fh = cellsH * Cell;
         // grass under the trees, all the way out, so nothing floats when you look over the walls from a roof
         var ground = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(ground.GetComponent<Collider>()); ground.name = "ForestGround"; ground.transform.SetParent(levelRoot.transform);
@@ -26,40 +61,49 @@ public partial class QuakerGame
 
         var rng = new System.Random(7711);
         float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
-        var verts = new List<Vector3>[treePics.Length]; var uvs = new List<Vector2>[treePics.Length]; var tris = new List<int>[treePics.Length];
-        for (int i = 0; i < treePics.Length; i++) { verts[i] = new List<Vector3>(); uvs[i] = new List<Vector2>(); tris[i] = new List<int>(); }
+
+        // ---- trees: a ring of spruces outside the walls
+        var trees = new CardBatch[treePics.Length]; for (int i = 0; i < trees.Length; i++) trees[i] = new CardBatch { tex = treePics[i] };
         int made = 0;
         for (int n = 0; n < 150; n++)
         {
             int side = rng.Next(4); float off = R(10f, 90f), span = 90f;
             Vector3 p = side == 0 ? new Vector3(-off, 0, R(-span, fh + span)) : side == 1 ? new Vector3(fw + off, 0, R(-span, fh + span))
                 : side == 2 ? new Vector3(R(-span, fw + span), 0, -off) : new Vector3(R(-span, fw + span), 0, fh + off);
-            int pic = rng.Next(treePics.Length); float tex = (float)treePics[pic].width / treePics[pic].height;
-            float ht = R(20f, 38f), wd = ht * tex * R(.9f, 1.15f), yaw = R(0f, 180f);
-            for (int k = 0; k < 2; k++)                                                      // two pictures crossed, so the tree has body from every side
-            {
-                var rot = Quaternion.Euler(0, yaw + k * 90f, 0); var hw = rot * new Vector3(wd * .5f, 0, 0);
-                int b = verts[pic].Count; var baseP = p + Vector3.down * .5f;
-                verts[pic].Add(baseP - hw); verts[pic].Add(baseP + hw); verts[pic].Add(baseP + hw + Vector3.up * ht); verts[pic].Add(baseP - hw + Vector3.up * ht);
-                uvs[pic].Add(new Vector2(0, 0)); uvs[pic].Add(new Vector2(1, 0)); uvs[pic].Add(new Vector2(1, 1)); uvs[pic].Add(new Vector2(0, 1));
-                tris[pic].AddRange(new[] { b, b + 2, b + 1, b, b + 3, b + 2 });
-            }
+            int pic = rng.Next(trees.Length); float aspect = (float)treePics[pic].width / treePics[pic].height;
+            float ht = R(20f, 38f), wd = ht * aspect * R(.9f, 1.15f), yaw = R(0f, 180f);
+            trees[pic].Add(p + Vector3.down * .5f, wd, ht, yaw); trees[pic].Add(p + Vector3.down * .5f, wd, ht, yaw + 90f);        // two pictures crossed, so the tree has body from every side
             made++;
         }
-        for (int i = 0; i < treePics.Length; i++)
+        FlushBatches(trees, "Spruces", new Color(1.2f, 1.25f, 1.15f, 1f));
+
+        // ---- bushes: on the open grass, away from buildings and crates
+        var bushes = new CardBatch[bushPics.Length]; for (int i = 0; i < bushes.Length; i++) bushes[i] = new CardBatch { tex = bushPics[i] };
+        int bm = 0;
+        for (int tries = 0; tries < 600 && bm < 80; tries++)
         {
-            if (verts[i].Count == 0) continue;
-            var mesh = new Mesh { name = "Spruce" + i, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
-            mesh.SetVertices(verts[i]); mesh.SetUVs(0, uvs[i]); mesh.SetTriangles(tris[i], 0); mesh.RecalculateBounds();
-            var go = new GameObject("Spruces" + i); go.transform.SetParent(levelRoot.transform);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var mat = new Material(cutoutShader) { mainTexture = treePics[i], color = new Color(1.2f, 1.25f, 1.15f, 1f) };
-            go.AddComponent<MeshRenderer>().sharedMaterial = mat;
+            int cx = rng.Next(2, cellsW - 2), cz = rng.Next(2, cellsH - 2);
+            if (data.lower[cz][cx] != '.' || data.roof[cz, cx]) continue;
+            bool clear = true; for (int dz = -1; dz <= 1 && clear; dz++) for (int dx = -1; dx <= 1; dx++) if (data.lower[cz + dz][cx + dx] != '.') { clear = false; break; }
+            if (!clear) continue;
+            var p = new Vector3((cx + (float)rng.NextDouble()) * Cell, 0, (cz + (float)rng.NextDouble()) * Cell);
+            foreach (var cr in data.crates) if ((cr.x - p.x) * (cr.x - p.x) + (cr.z - p.z) * (cr.z - p.z) < 9f) { clear = false; break; }
+            if (!clear) continue;
+            int pic = rng.Next(bushes.Length); float aspect = (float)bushPics[pic].width / bushPics[pic].height;
+            float wd = R(2.4f, 4.4f), ht = wd / aspect, yaw = R(0f, 180f);
+            for (int k = 0; k < 3; k++) bushes[pic].Add(p + Vector3.down * .04f, wd, ht, yaw + k * 60f);                             // three pictures crossed like a star
+            bm++;
         }
-        Debug.Log("Q3 forest: " + made + " photo trees placed");
+        FlushBatches(bushes, "Bushes", new Color(1.1f, 1.2f, 1.05f, 1f));
+        Debug.Log("Q3 forest: " + made + " photo trees and " + bm + " photo bushes placed");
         foreach (var a in System.Environment.GetCommandLineArgs()) if (a == "-forestlook") Invoke(nameof(ForestLook), 4f);
     }
 
-    // test flag: stand on the red headquarters roof and look out over the trees
-    void ForestLook() { Teleport(new Vector3(8f * Cell, WallH + RoofLift + 1.2f, 20f * Cell)); yaw = 270f; pitch = 3f; }
+    // test flag: stand on the red headquarters roof and look out over the trees (-bushlook: stand on the grass facing the bushes)
+    void ForestLook()
+    {
+        bool bush = false; foreach (var a in System.Environment.GetCommandLineArgs()) if (a == "-bushlook") bush = true;
+        if (bush) { Teleport(new Vector3(60f, 1.1f, 80f)); yaw = 90f; pitch = 4f; }
+        else { Teleport(new Vector3(8f * Cell, WallH + RoofLift + 1.2f, 20f * Cell)); yaw = 270f; pitch = 3f; }
+    }
 }
