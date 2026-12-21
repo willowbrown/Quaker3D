@@ -42,7 +42,7 @@ public partial class QuakerGame
             if (mirBody) Destroy(mirBody.gameObject);
             var g = new GameObject("MirrorBody"); mirBody = g.transform; mirBodyKey = key;
             bool tm = mode == GameMode.Team; int c = Mathf.Clamp(ps.cls, 0, 8); float sz = tm ? (c == 4 ? 1.2f : c == 0 ? .92f : 1f) : 1f;
-            mirRig = tm ? CreatureBuilder.Build(this, CreatureType.Soldier, mirBody, CreatureBuilder.ClassColors[c], sz, c, TeamColor(ps.team)) : CreatureBuilder.Build(this, CreatureType.Soldier, mirBody, AvatarColor(ps.id), sz);
+            mirRig = tm ? CreatureBuilder.Build(this, CreatureType.Soldier, mirBody, CreatureBuilder.ClassColors[c], sz, c, TeamColor(ps.team), QuakerLook.Mine) : CreatureBuilder.Build(this, CreatureType.Soldier, mirBody, AvatarColor(ps.id), sz, -1, default, QuakerLook.Mine);
             foreach (var t in g.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = MirBodyLayer;
             mirBody.position = cc.transform.position; mirBody.rotation = Quaternion.Euler(0, yaw, 0);
         }

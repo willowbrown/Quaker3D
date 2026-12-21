@@ -32,7 +32,7 @@ public partial class QuakerGame
     SaveData menuSave; bool menuSaveRead;
     static readonly string[] DiffNames = { "Easy", "Normal", "Hard" };
 
-    enum MenuPage { Main, Single, Multi, Options }
+    enum MenuPage { Main, Single, Multi, Options, Character }
     static MenuPage nextPage = MenuPage.Main; MenuPage page = nextPage; int optTab; GUIStyle menuBtn;
 
     void DrawMenu()
@@ -45,6 +45,7 @@ public partial class QuakerGame
         else if (!menuSaveRead) { menuSave = ReadSave(); menuSaveRead = true; }
         bool canSavePage = inGame && role == NetRole.Offline;
         float w = 520, h = page == MenuPage.Multi ? 780 + Mathf.Max(0, Mathf.Min(lanView.Count, 5) - 1) * 36 : page == MenuPage.Options ? (optTab == 2 && QuakerPad.Present ? 700 : 510) : page == MenuPage.Single && menuSave != null ? 480 : inGame ? (canSavePage ? 510 : 440) : 380;
+        if (page == MenuPage.Single) h += 50; if (page == MenuPage.Character) { w = 800; h = 690; }
         h = Mathf.Min(h, Screen.height - 20);                                   // small windows: the Multiplayer page scrolls
         GUILayout.BeginArea(new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h), GUI.skin.box);
         GUILayout.Label("QUAKER 3D", big);
@@ -81,6 +82,7 @@ public partial class QuakerGame
             case MenuPage.Single:
                 GUILayout.Label("Single Player - 24-level campaign", center);
                 GUILayout.Space(6);
+                CharPicker(); GUILayout.Space(6);
                 GUILayout.Label("Difficulty");
                 difficulty = (Difficulty)GUILayout.Toolbar((int)difficulty, new[] { "Easy", "Normal", "Hard" }, GUILayout.Height(40));
                 GUILayout.Space(14);
@@ -96,6 +98,7 @@ public partial class QuakerGame
 
             case MenuPage.Multi:
                 GUILayout.BeginHorizontal(); GUILayout.Label("Name", GUILayout.Width(60)); playerName = GUILayout.TextField(playerName, 16); GUILayout.EndHorizontal();
+                CharPicker();
                 GUILayout.Space(8);
                 if (connecting)
                 {
@@ -150,6 +153,8 @@ public partial class QuakerGame
                     if (GUILayout.Button("Back", menuBtn, GUILayout.Height(40))) page = MenuPage.Main;
                 }
                 break;
+
+            case MenuPage.Character: DrawCharacterPage(); break;
 
             case MenuPage.Options:
                 DrawOptions();

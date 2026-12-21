@@ -49,7 +49,7 @@ public partial class QuakerGame
     void AddBot(int team, int cls)
     {
         int id = 40; while (players.ContainsKey(id)) id++;
-        var p = new PlayerState { id = id, name = "Bot " + Classes[cls].name, isBot = true, team = team, cls = cls, nextCls = cls, brain = new BotBrain(), lastSeen = Time.time };
+        var p = new PlayerState { id = id, name = "Bot " + Classes[cls].name, lookStr = QuakerLook.Random(id * 31 + Time.frameCount).ToStr(), isBot = true, team = team, cls = cls, nextCls = cls, brain = new BotBrain(), lastSeen = Time.time };
         players[id] = p; Respawn(p); p.brain.lastPos = p.pos;
     }
 

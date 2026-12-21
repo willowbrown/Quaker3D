@@ -45,9 +45,10 @@ public class PlayerState
     public bool isBot; public BotBrain brain;     // Team Battle: a computer player the host runs
     public int stance;                          // 0 standing, 1 sitting, 2 lying prone (pos stays where the standing body would be)
     public Vector3 Body => pos + Vector3.down * (stance == 1 ? .35f : stance == 2 ? .65f : 0f);      // where the body really is, for aiming and blasts
+    public string lookStr = ""; QuakerLook lookCache; string lookCacheStr; public QuakerLook Look { get { if (lookCache == null || lookCacheStr != lookStr) { lookCache = QuakerLook.Parse(lookStr); lookCacheStr = lookStr; } return lookCache; } }
     public int team, cls, nextCls = 1;          // Team Battle: 0 red / 1 blue, current class, class for the next respawn
     public bool hasFlag, cloak, cloakWant, stealth; public Vector3 stealthPos; public bool Unseen => cloak || stealth;      // stealth: unseen after a spawn until you move or fire
-    public float cloakE = 6f, acc; public int avTeam, avCls;
+    public float cloakE = 6f, acc; public int avTeam, avCls; public string avLook = "";
     public byte spawnSeq;
     public float respawnAt, lastFire, lastSeen, ignoreInputUntil;
     public int respawnIn;                       // client-side copy for the HUD
@@ -140,6 +141,8 @@ public partial class QuakerGame : MonoBehaviour
             else if (s == "-botdebug") botDebug = true;
             else if (s == "-dedicated") { dedicated = true; BeginGame(NetRole.Host, ModeArg(a, i)); }
             else if (s == "-dsshot" && i + 1 < a.Length) float.TryParse(a[i + 1], out dsShot);
+            else if (s == "-charpage") page = MenuPage.Character;
+            else if (s == "-charlook" && i + 1 < a.Length) { QuakerLook.Mine.female = QuakerLook.Parse(a[i + 1]).female; var q = QuakerLook.Parse(a[i + 1]); var mm = QuakerLook.Mine; mm.skin = q.skin; mm.hairStyle = q.hairStyle; mm.hairCol = q.hairCol; mm.eyeCol = q.eyeCol; mm.f = q.f; }
             else if (s == "-second") secondWindow = true;                     // this copy is the second window of a host-and-join: it does not touch the saved name or IP
             else if (s == "-hostjoin") joinSelf = true;
             else if (s == "-shot") { showcase = true; shotOnly = true; }
@@ -167,7 +170,7 @@ public partial class QuakerGame : MonoBehaviour
         role = r; mode = m; localId = 0;
         if (r == NetRole.Host && !OpenHostSocket()) { role = NetRole.Offline; return; }
         dedicated = dedicated && r == NetRole.Host;
-        players[0] = new PlayerState { id = 0, name = dedicated ? "Server" : CleanName(playerName), ghost = dedicated };
+        players[0] = new PlayerState { id = 0, name = dedicated ? "Server" : CleanName(playerName), lookStr = QuakerLook.Mine.ToStr(), ghost = dedicated };
         if (m == GameMode.Team) players[0].team = 0;
         if (m == GameMode.Team && tmField && !levelGiven) level = QuakerLevels.Outdoor;
         else if (m != GameMode.Team && level >= QuakerLevels.Count) level = 0;
@@ -670,6 +673,8 @@ public partial class QuakerGame : MonoBehaviour
             if (menuShot >= 0 && Time.time > 4f) Application.Quit();
             Time.timeScale = 1f;
             QuakerEerie.Tick(false, 100, true, Vector3.zero);
+            if (dsShot > 0 && Time.unscaledTime > dsShot && !shotTaken) { shotTaken = true; ScreenCapture.CaptureScreenshot("F:/source/repos/q3d_ds.png"); }
+            if (dsShot > 0 && Time.unscaledTime > dsShot + 2f) Application.Quit();
             PumpNet(); ConnectTick(); return;
         }
         // single player really pauses while the menu is open (online games keep running)

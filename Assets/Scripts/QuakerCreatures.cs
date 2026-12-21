@@ -117,7 +117,7 @@ public class CreatureRig : MonoBehaviour
 
 // Builds creatures out of real 3D parts: spheres, capsules, boxes and a procedural cone mesh for
 // horns, claws, teeth and spikes.
-public static class CreatureBuilder
+public static partial class CreatureBuilder
 {
     static Mesh cone;
     public static Mesh Cone()
@@ -164,7 +164,7 @@ public static class CreatureBuilder
 
     const PrimitiveType S = PrimitiveType.Sphere, Cap = PrimitiveType.Capsule, Cube = PrimitiveType.Cube;
 
-    public static CreatureRig Build(QuakerGame game, CreatureType type, Transform root, Color skin, float scale, int cls = -1, Color team = default)
+    public static CreatureRig Build(QuakerGame game, CreatureType type, Transform root, Color skin, float scale, int cls = -1, Color team = default, QuakerLook look = null)
     {
         var rig = root.gameObject.AddComponent<CreatureRig>();
         rig.game = game; rig.type = type; rig.gibColor = skin;
@@ -174,6 +174,7 @@ public static class CreatureBuilder
 
         if (type == CreatureType.Hound) Hound(game, rig, model, skin);
         else if (type == CreatureType.Floater) Floater(game, rig, model, skin);
+        else if (type == CreatureType.Soldier) HumanSoldier(game, rig, model, look ?? QuakerLook.Random(Random.Range(1, 100000)), skin, cls, team);
         else Humanoid(game, rig, model, type, skin, cls, team);
 
         rig.attackRange = type == CreatureType.Boss ? 4.6f : type == CreatureType.Hound ? 3.2f : 3.4f;
@@ -198,11 +199,11 @@ public static class CreatureBuilder
     };
 
     // The extras that make each class look like its job.
-    static void Uniform(QuakerGame g, Transform m, int cls, Color team, Color c)
+    static void Uniform(QuakerGame g, Transform m, int cls, Color team, Color c, bool band = true)
     {
         var mTeam = g.Solid(team); var mC = g.Solid(c); var mDk = g.Solid(c * .55f); var mWhite = g.Solid(Color.white);
         var mBlack = g.Solid(new Color(.09f, .09f, .11f)); var mMetal = g.Solid(new Color(.2f, .2f, .23f)); var mRed = g.Solid(new Color(.9f, .1f, .1f));
-        Prim(PrimitiveType.Cylinder, m, new Vector3(0, 1.0f, .02f), new Vector3(.63f, .035f, .63f), mTeam);          // team band round the head
+        if (band) Prim(PrimitiveType.Cylinder, m, new Vector3(0, 1.0f, .02f), new Vector3(.63f, .035f, .63f), mTeam);          // team band round the head
         switch (cls)
         {
             case 0:     // Runner: racing stripe and a light kit

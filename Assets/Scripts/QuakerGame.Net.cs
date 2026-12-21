@@ -116,7 +116,7 @@ public partial class QuakerGame
         if (Time.time >= nextJoin)
         {
             nextJoin = Time.time + 0.5f;
-            var w = Begin(Msg.Join); w.Write(CleanName(playerName)); SendTo(serverEp);
+            var w = Begin(Msg.Join); w.Write(CleanName(playerName) + "\u001f" + QuakerLook.Mine.ToStr()); SendTo(serverEp);
         }
         if (Time.time - joinStart > 8f)
         {
@@ -180,7 +180,7 @@ public partial class QuakerGame
                 case Msg.Welcome:
                     if (started) break;
                     localId = r.ReadByte(); mode = (GameMode)r.ReadByte(); level = r.ReadByte(); difficulty = (Difficulty)r.ReadByte();
-                    players[localId] = new PlayerState { id = localId, name = CleanName(playerName), spawnSeq = 255 };
+                    players[localId] = new PlayerState { id = localId, name = CleanName(playerName), lookStr = QuakerLook.Mine.ToStr(), spawnSeq = 255 };
                     connecting = false; lastRecv = Time.time;
                     StartWorld();
                     Debug.Log("[Quaker] joined as id " + localId);
@@ -213,7 +213,7 @@ public partial class QuakerGame
                 RemovePlayer(victim);
             }
             int id = 1; while (players.ContainsKey(id)) id++;
-            p = new PlayerState { id = id, name = CleanName(name), ep = ep, lastSeen = Time.time };
+            var nl = (name ?? "").Split((char)31); p = new PlayerState { id = id, name = CleanName(nl[0]), lookStr = nl.Length > 1 ? nl[1] : "", ep = ep, lastSeen = Time.time };
             if (mode == GameMode.Team) p.team = BalancedTeam();
             players[id] = p; byEp[ep] = p;
             Respawn(p);
@@ -249,7 +249,7 @@ public partial class QuakerGame
         foreach (var p in players.Values)
         {
             if (p.ghost) continue;
-            w.Write((byte)p.id); w.Write(p.name); W(w, p.pos); w.Write(p.yaw); w.Write(p.pitch);
+            w.Write((byte)p.id); w.Write(p.name + "\u001f" + p.lookStr); W(w, p.pos); w.Write(p.yaw); w.Write(p.pitch);
             w.Write((short)p.health); w.Write((short)p.kills); w.Write((short)p.deaths);
             w.Write((byte)((p.alive ? 1 : 0) | (Mathf.Clamp(p.stance, 0, 2) << 1))); w.Write(p.spawnSeq);      // bit 0 alive, bits 1-2 stance
             w.Write((byte)Mathf.Clamp(Mathf.CeilToInt(p.respawnAt - t), 0, 99));
@@ -319,7 +319,7 @@ public partial class QuakerGame
                 if (seq != p.spawnSeq) { Teleport(pos); p.pos = pos; respawned = true; }
             }
             else { p.pos = pos; p.yaw = yw; p.pitch = pt; p.stance = stn; }
-            p.name = name; p.health = hp; p.owned = owned; p.ammos = ammos; p.armor = armor; p.armorTier = armorTier; p.kills = kills; p.deaths = deaths;
+            { var nl = name.Split((char)31); p.name = nl[0]; if (nl.Length > 1) p.lookStr = nl[1]; } p.health = hp; p.owned = owned; p.ammos = ammos; p.armor = armor; p.armorTier = armorTier; p.kills = kills; p.deaths = deaths;
             p.alive = alive; p.spawnSeq = seq; p.respawnIn = rin;
             p.team = tc & 1; p.cls = (tc >> 1) & 15; p.hasFlag = (tc & 32) != 0; p.cloak = (tc & 64) != 0; p.isBot = (tc & 128) != 0;
             if (respawned && mode == GameMode.Team) { var cd = Classes[Mathf.Clamp(p.cls, 0, Classes.Length - 1)]; lastOwned = owned; SelectWeapon(cd.guns[cd.guns.Length - 1]); airJumps = 1; }
@@ -357,10 +357,10 @@ public partial class QuakerGame
                 var col = g.AddComponent<CapsuleCollider>(); col.radius = .45f; col.height = 2f;
                 var av = g.AddComponent<PlayerAvatar>(); av.id = p.id;
                 bool tm = mode == GameMode.Team; float sz = tm ? (p.cls == 4 ? 1.2f : p.cls == 0 ? .92f : 1f) : 1f;       // the Tank is bigger, the Runner smaller
-                av.rig = tm ? CreatureBuilder.Build(this, CreatureType.Soldier, g.transform, CreatureBuilder.ClassColors[Mathf.Clamp(p.cls, 0, 8)], sz, Mathf.Clamp(p.cls, 0, 8), TeamColor(p.team)) : CreatureBuilder.Build(this, CreatureType.Soldier, g.transform, AvatarColor(p.id), sz);
-                p.avatar = av; p.avTeam = p.team; p.avCls = p.cls;
+                av.rig = tm ? CreatureBuilder.Build(this, CreatureType.Soldier, g.transform, CreatureBuilder.ClassColors[Mathf.Clamp(p.cls, 0, 8)], sz, Mathf.Clamp(p.cls, 0, 8), TeamColor(p.team), p.Look) : CreatureBuilder.Build(this, CreatureType.Soldier, g.transform, AvatarColor(p.id), sz, -1, default, p.Look);
+                p.avatar = av; p.avTeam = p.team; p.avCls = p.cls; p.avLook = p.lookStr;
             }
-            else if (mode == GameMode.Team && (p.avTeam != p.team || p.avCls != p.cls)) { Destroy(p.avatar.gameObject); p.avatar = null; continue; }      // changed team or class: rebuild next frame
+            else if (p.avLook != p.lookStr || mode == GameMode.Team && (p.avTeam != p.team || p.avCls != p.cls)) { Destroy(p.avatar.gameObject); p.avatar = null; continue; }      // changed team or class: rebuild next frame
             p.avatar.target = p.pos; p.avatar.yaw = p.yaw; p.avatar.stance = p.stance; if (p.avatar.rig) p.avatar.rig.aimPitch = p.pitch;
             bool vis = p.alive && !(p.Unseen && players.TryGetValue(localId, out var me) && (mode == GameMode.Pvp || (mode == GameMode.Team && me.team != p.team)));      // a cloaked or just-spawned enemy cannot be seen
             if (p.avatar.gameObject.activeSelf != vis) p.avatar.gameObject.SetActive(vis);
