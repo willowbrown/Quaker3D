@@ -37,6 +37,29 @@ public partial class QuakerGame
         return true;
     }
 
+
+    // a picture of one clump of grass blades, drawn in code: tapering blades that lean a little, dark at the root and bright at the tip
+    static Texture2D MakeGrassTexture(int seed)
+    {
+        const int W = 128, H = 128; var px = new Color32[W * H]; var r = new System.Random(seed);
+        for (int i = 0; i < px.Length; i++) px[i] = new Color32(30, 62, 18, 0);                      // see-through, with a dark green fringe so the edges do not show a halo
+        float R(float a, float b) => a + (float)r.NextDouble() * (b - a);
+        for (int k = 0; k < 13; k++)
+        {
+            float bx = R(10, W - 10), h = R(.5f, 1f) * (H - 2), lean = R(-26, 26), hw = R(3.5f, 6.5f), shade = R(.8f, 1.15f);
+            for (int y = 0; y < h; y++)
+            {
+                float t = y / h, cx = bx + lean * t * t, half = hw * (1 - t) + .6f;
+                for (int x = Mathf.Max(0, Mathf.FloorToInt(cx - half)); x <= Mathf.Min(W - 1, Mathf.CeilToInt(cx + half)); x++)
+                {
+                    float edge = 1f - Mathf.Abs(x - cx) / half * .35f;                               // the middle of a blade is a little brighter than its edges
+                    px[y * W + x] = new Color32((byte)Mathf.Min(255, (26 + 92 * t) * shade * edge), (byte)Mathf.Min(255, (58 + 128 * t) * shade * edge), (byte)Mathf.Min(255, (14 + 38 * t) * shade * edge), 255);
+                }
+            }
+        }
+        var tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+        tex.SetPixels32(px); tex.Apply(true); return tex;
+    }
     void FlushBatches(CardBatch[] batches, string name, Color tint)
     {
         for (int i = 0; i < batches.Length; i++)
@@ -95,7 +118,21 @@ public partial class QuakerGame
             bm++;
         }
         FlushBatches(bushes, "Bushes", new Color(1.1f, 1.2f, 1.05f, 1f));
-        Debug.Log("Q3 forest: " + made + " photo trees and " + bm + " photo bushes placed");
+
+        // ---- grass: thousands of small clumps of blades over the open ground (three crossed pictures each), so the field is not a bare green floor
+        var tufts = new CardBatch[3]; for (int i = 0; i < tufts.Length; i++) tufts[i] = new CardBatch { tex = MakeGrassTexture(30 + i) };
+        int gm = 0;
+        for (int tries = 0; tries < 14000 && gm < 7000; tries++)
+        {
+            int cx = rng.Next(1, cellsW - 1), cz = rng.Next(1, cellsH - 1);
+            if (data.lower[cz][cx] != '.' || data.roof[cz, cx]) continue;
+            var p = new Vector3((cx + (float)rng.NextDouble()) * Cell, 0, (cz + (float)rng.NextDouble()) * Cell);
+            float wd = R(1.3f, 2.4f), ht = wd * R(.28f, .42f), yaw = R(0f, 180f); var tb = tufts[rng.Next(tufts.Length)];
+            for (int k = 0; k < 3; k++) tb.Add(p + Vector3.down * .03f, wd, ht, yaw + k * 60f);
+            gm++;
+        }
+        FlushBatches(tufts, "Grass", new Color(1.1f, 1.15f, 1f, 1f));
+        Debug.Log("Q3 forest: " + made + " photo trees, " + bm + " photo bushes and " + gm + " grass clumps placed");
         foreach (var a in System.Environment.GetCommandLineArgs()) if (a == "-forestlook") Invoke(nameof(ForestLook), 4f);
     }
 
